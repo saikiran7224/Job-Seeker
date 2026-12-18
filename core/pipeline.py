@@ -1,6 +1,11 @@
 """Application pipeline stages and follow-up / interview reminders."""
 
+import io
 from datetime import date, datetime, timedelta
+
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill
+from openpyxl.utils import get_column_letter
 
 from core import storage
 
@@ -234,3 +239,57 @@ def due_reminders_count(engine, today=None):
         "SELECT COUNT(*) FROM reminders WHERE is_done = 0 AND due_at <= ?",
         (f"{today} 23:59:59",),
     ) or 0
+
+
+_PIPE_EXPORT_COLUMNS = [
+    ("Stage", 14), ("Match %", 9), ("Job Title", 40), ("Company", 26), ("Location", 22),
+    ("Source", 16), ("Salary / CTC", 16), ("Contact Person", 22), ("Applied At", 19),
+    ("Follow Up", 19), ("Interview", 19), ("Next Reminder", 26), ("Notes", 34), ("Apply Link", 12),
+]
+
+
+def export_pipeline_excel_bytes(engine, stage="", q=""):
+    """Build a formatted 'Pipeline' Excel workbook as bytes. Returns (bytes, row_count)."""
+    data = query_pipeline(engine, stage=stage, q=q)
+    items = data["items"]
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Pipeline"
+    ws.append([header for header, _ in _PIPE_EXPORT_COLUMNS])
+
+    header_fill = PatternFill("solid", fgColor="1F4E78")
+    header_font = Font(bold=True, color="FFFFFF")
+    for col, (_, width) in enumerate(_PIPE_EXPORT_COLUMNS, 1):
+        cell = ws.cell(row=1, column=col)
+        cell.font, cell.fill = header_font, header_fill
+        ws.column_dimensions[get_column_letter(col)].width = width
+
+    for row_idx, j in enumerate(items, 2):
+        rem = j.get("next_reminder")
+        rem_txt = f"{rem['due_at'][:16]} ({rem['title']})" if rem else ""
+        ws.append([
+            j.get("pipeline_stage") or "",
+            int(j.get("match_score") or 0),
+            j.get("title") or "",
+            j.get("company") or "",
+            j.get("location") or "",
+            j.get("source") or "",
+            j.get("salary_text") or "",
+            j.get("contact_person") or "",
+            j.get("applied_at") or "",
+            j.get("follow_up_at") or "",
+            j.get("interview_at") or "",
+            rem_txt,
+            j.get("notes") or "",
+            "Open" if j.get("job_url") else "",
+        ])
+        if j.get("job_url"):
+            link = ws.cell(row=row_idx, column=len(_PIPE_EXPORT_COLUMNS))
+            link.hyperlink = j["job_url"]
+            link.font = Font(color="0563C1", underline="single")
+
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = f"A1:{get_column_letter(len(_PIPE_EXPORT_COLUMNS))}{max(len(items) + 1, 1)}"
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue(), len(items)

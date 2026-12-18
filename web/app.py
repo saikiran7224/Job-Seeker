@@ -34,11 +34,11 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 from apply import assistant
-from core import analytics, browser, contacts, db, pipeline, resume_parser, scheduler, storage, tailoring
+from core import analytics, browser, contacts, db, notifications, pipeline, portfolio, resume_parser, scheduler, storage, tailoring
 from scrapers import runner
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
-CONFIG_KEYS = ("search", "filters", "candidate", "skills", "qa_rules")
+CONFIG_KEYS = ("search", "filters", "candidate", "skills", "qa_rules", "notifications")
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
 
@@ -319,6 +319,10 @@ def _validate_config(key, value):
             ("sources", "sources"), ("total", "total_jobs"), ("days", "freshness_days"),
             ("exp", "max_experience_years"), ("location", "location"))}
         runner.resolve_params(None, {**checked, "queries": ["(checked at Find Jobs)"]})
+    elif key == "notifications":
+        score = value.get("min_alert_score", 75)
+        if not isinstance(score, int) or isinstance(score, bool) or not (0 <= score <= 100):
+            raise ValueError("min_alert_score must be an integer between 0 and 100")
     return value
 
 
@@ -420,7 +424,42 @@ class ApplyStartRequest(BaseModel):
     job_ids: list[int] | None = None
     sources: list[str] | None = None
     limit: int = 10
+    min_score: int = 0
     auto_submit: bool = False
+
+
+class BulkJobUpdate(BaseModel):
+    job_ids: list[int]
+    apply_status: str | None = None
+    pipeline_stage: str | None = None
+
+
+class InterviewPrepRequest(BaseModel):
+    use_ai: bool = False
+
+
+class OutreachRequest(BaseModel):
+    tone: str = "professional"
+    use_ai: bool = False
+
+
+class NotificationTestRequest(BaseModel):
+    title: str = "Job Seeker Test Alert"
+    message: str = "Notifications are connected and working!"
+
+
+class PortfolioUpdateRequest(BaseModel):
+    name: str | None = None
+    headline: str | None = None
+    summary: str | None = None
+    experience_years: float | str | None = None
+    contact: dict[str, str] | None = None
+    skills: dict[str, list[str]] | None = None
+    experience: list[str] | None = None
+    projects: list[str] | None = None
+    education: list[str] | None = None
+    certifications: list[str] | None = None
+    target_roles: list[str] | None = None
 
 
 class ApplyRespondRequest(BaseModel):
@@ -502,6 +541,14 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
             raise HTTPException(404, "Job not found")
         job.pop("description", None)
         return job
+
+    @app.post("/api/jobs/bulk")
+    def bulk_edit_jobs(body: BulkJobUpdate):
+        try:
+            updated = storage.bulk_update_jobs(engine(), body.job_ids, body.apply_status, body.pipeline_stage)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        return {"updated": updated}
 
     @app.get("/api/meta")
     def meta():
@@ -638,6 +685,10 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
             raise HTTPException(409, str(exc))
         return {"opened": True}
 
+    @app.get("/api/browser/status")
+    def browser_status():
+        return {"sessions": browser.account_session_status()}
+
     @app.get("/api/scrape/status")
     def scrape_status():
         return app.state.manager.status()
@@ -733,11 +784,30 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
             raise HTTPException(404, "Post not found")
         return post
 
+    @app.post("/api/posts/{post_id}/outreach")
+    def post_outreach(post_id: int, body: OutreachRequest | None = None):
+        req = body or OutreachRequest()
+        result = tailoring.generate_post_outreach(engine(), post_id, tone=req.tone, use_ai=req.use_ai)
+        if not result:
+            raise HTTPException(404, "Post not found")
+        return result
+
     @app.get("/api/runs")
     def runs(limit: int = 50):
         return storage.list_runs(engine(), limit)
 
     # ---------------------------------------------------------------- pipeline & reminders
+    @app.get("/api/pipeline/export")
+    def export_pipeline(stage: str = "", q: str = ""):
+        try:
+            data, rows = pipeline.export_pipeline_excel_bytes(engine(), stage=stage, q=q)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        stamp = f"{datetime.now():%Y%m%d_%H%M}"
+        return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": f'attachment; filename="pipeline_{stamp}.xlsx"',
+                                 "X-Row-Count": str(rows)})
+
     @app.get("/api/pipeline")
     def get_pipeline(stage: str = "", q: str = ""):
         try:
@@ -826,7 +896,8 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
 
     @app.get("/api/tailored/{doc_id}/download")
     def download_tailored(doc_id: int, format: str = "pdf"):
-        doc = tailoring.get_tailored_doc(engine(), doc_id)
+        eng = engine()
+        doc = tailoring.get_tailored_doc(eng, doc_id)
         if not doc:
             raise HTTPException(404, "Tailored document not found")
         slug = re.sub(r"[^a-z0-9]+", "_", (doc.get("title") or "cover_letter").lower()).strip("_")[:48] or "tailored"
@@ -838,7 +909,48 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
             data = tailoring.export_tailored_pdf(doc)
             return Response(data, media_type="application/pdf",
                             headers={"Content-Disposition": f'attachment; filename="{slug}_cover_letter.pdf"'})
-        raise HTTPException(400, "format must be pdf or txt")
+        if format == "resume_pdf":
+            resume = storage.active_resume(eng)
+            candidate = storage.get_config(eng, "candidate", {}) or {}
+            data = tailoring.export_tailored_resume_pdf(doc, resume=resume, candidate=candidate)
+            return Response(data, media_type="application/pdf",
+                            headers={"Content-Disposition": f'attachment; filename="{slug}_resume.pdf"'})
+        raise HTTPException(400, "format must be pdf, resume_pdf, or txt")
+
+    @app.post("/api/jobs/{job_id}/interview-prep")
+    def job_interview_prep(job_id: int, body: InterviewPrepRequest | None = None):
+        req = body or InterviewPrepRequest()
+        pack = tailoring.generate_interview_prep(engine(), job_id, use_ai=req.use_ai)
+        if not pack:
+            raise HTTPException(404, "Job not found")
+        return pack
+
+    # ---------------------------------------------------------------- portfolio & notifications
+    @app.get("/api/portfolio")
+    def get_portfolio():
+        return portfolio.build_portfolio(engine())
+
+    @app.put("/api/portfolio")
+    def update_portfolio(body: PortfolioUpdateRequest):
+        return portfolio.save_portfolio_overrides(engine(), body.model_dump(exclude_none=False))
+
+    @app.delete("/api/portfolio")
+    def reset_portfolio():
+        return portfolio.reset_portfolio_overrides(engine())
+
+    @app.get("/api/portfolio/export")
+    def export_portfolio():
+        data = portfolio.build_portfolio(engine())
+        html = portfolio.export_portfolio_html(data)
+        slug = re.sub(r"[^a-z0-9]+", "_", (data.get("name") or "portfolio").lower()).strip("_")[:40] or "portfolio"
+        return Response(html, media_type="text/html; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="{slug}_portfolio.html"'})
+
+    @app.post("/api/notifications/test")
+    def test_notifications(body: NotificationTestRequest | None = None):
+        req = body or NotificationTestRequest()
+        sent = notifications.send_alert(engine(), req.title, req.message)
+        return {"sent": sent}
 
     # ---------------------------------------------------------------- scheduled searches
     @app.get("/api/schedules")
@@ -896,13 +1008,20 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
             profile = assistant.build_web_profile(eng)
         except ValueError as exc:
             raise HTTPException(400, str(exc))
+        max_daily = 25
+        already_today = storage.applied_today_count(eng)
+        if body.auto_submit and already_today >= max_daily:
+            raise HTTPException(400, f"Daily auto-submit cap ({max_daily}) already reached today")
         if body.job_ids:
             placeholders = ", ".join("?" for _ in body.job_ids)
             rows = eng.fetchall(f"SELECT * FROM jobs WHERE id IN ({placeholders})", list(body.job_ids))
             by_id = {r["id"]: r for r in rows}
             jobs = [by_id[jid] for jid in body.job_ids if jid in by_id]
         else:
-            jobs = storage.apply_queue(eng, sources=body.sources, limit=max(1, min(25, body.limit)))
+            cap = max(1, min(25, body.limit))
+            if body.auto_submit:
+                cap = min(cap, max(1, max_daily - already_today))
+            jobs = storage.apply_queue(eng, sources=body.sources, limit=cap, min_score=max(0, min(100, body.min_score)))
         if not jobs:
             raise HTTPException(400, "No eligible jobs selected for the application assistant")
         try:

@@ -11,6 +11,7 @@ AccessRestricted, the caller pauses, and the user solves it in the visible windo
 import asyncio
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -122,6 +123,41 @@ SOURCE_SIGN_IN_PAGES = {
     "foundit": ("Foundit", "https://www.foundit.in/rio/login"),
     "unstop": ("Unstop", "https://unstop.com/auth/login"),
 }
+
+_SESSION_COOKIE_RULES = {
+    "linkedin": ("linkedin.com", {"li_at"}),
+    "naukri": ("naukri.com", {"nauk_at", "MYNAUKRI", "naukri_session", "_t_ds"}),
+    "google": ("google.com", {"SID", "HSID", "SSID", "SAPISID"}),
+    "indeed": ("indeed.com", {"SHOE", "PPID", "SURF"}),
+    "foundit": ("foundit.in", {"token", "auth_token", "JSESSIONID", "session"}),
+    "unstop": ("unstop.com", {"token", "d2c_token", "unstop_token", "laravel_session"}),
+}
+
+
+def account_session_status(profile_dir=None):
+    """Best-effort read-only check of Chromium's Cookies DB for signed-in sessions per source.
+
+    Returns {source: True|False|None} where True = session cookie present, False = not found,
+    None = DB locked/unavailable. Never decrypts cookie values or touches credentials.
+    """
+    base = Path(profile_dir) if profile_dir else PROFILE_DIR
+    candidates = [base / "Default" / "Cookies", base / "Cookies"]
+    cookie_db = next((p for p in candidates if p.is_file()), None)
+    if cookie_db is None:
+        return {src: False for src in SOURCE_SIGN_IN_PAGES}
+    try:
+        conn = sqlite3.connect(f"file:{cookie_db.as_posix()}?mode=ro", uri=True, timeout=1.0)
+        try:
+            rows = conn.execute("SELECT host_key, name FROM cookies").fetchall()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return {src: None for src in SOURCE_SIGN_IN_PAGES}
+
+    status = {}
+    for src, (domain, names) in _SESSION_COOKIE_RULES.items():
+        status[src] = any(domain in (host or "").lower() and name in names for host, name in rows)
+    return status
 
 
 def sign_in_pages_for_sources(sources=None):

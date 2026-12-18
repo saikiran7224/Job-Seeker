@@ -57,6 +57,7 @@
   body[data-theme-tab="posts"]     { --accent:#EC4899; --accent-2:#8B5CF6; --accent-3:#06B6D4; --accent-soft:rgba(236,72,153,.14); --accent-text:#DB2777; --ring:rgba(236,72,153,.35); }
   body[data-theme-tab="schedules"] { --accent:#F59E0B; --accent-2:#F43F5E; --accent-3:#8B5CF6; --accent-soft:rgba(245,158,11,.15); --accent-text:#D97706; --ring:rgba(245,158,11,.35); }
   body[data-theme-tab="analytics"] { --accent:#06B6D4; --accent-2:#6366F1; --accent-3:#10B981; --accent-soft:rgba(6,182,212,.15); --accent-text:#0891B2; --ring:rgba(6,182,212,.35); }
+  body[data-theme-tab="portfolio"] { --accent:#EC4899; --accent-2:#6366F1; --accent-3:#10B981; --accent-soft:rgba(236,72,153,.14); --accent-text:#DB2777; --ring:rgba(236,72,153,.35); }
   body[data-theme-tab="setup"]     { --accent:#8B5CF6; --accent-2:#EC4899; --accent-3:#0EA5E9; --accent-soft:rgba(139,92,246,.15); --accent-text:#7C3AED; --ring:rgba(139,92,246,.35); }
   body[data-theme-tab="history"]   { --accent:#0EA5E9; --accent-2:#10B981; --accent-3:#6366F1; --accent-soft:rgba(14,165,233,.15); --accent-text:#0284C7; --ring:rgba(14,165,233,.35); }
   .dark body[data-theme-tab="jobs"]      { --accent:#818CF8; --accent-2:#22D3EE; --accent-3:#F472B6; --accent-text:#A5B4FC; }
@@ -64,6 +65,7 @@
   .dark body[data-theme-tab="posts"]     { --accent-text:#F472B6; }
   .dark body[data-theme-tab="schedules"] { --accent-text:#FBBF24; }
   .dark body[data-theme-tab="analytics"] { --accent-text:#22D3EE; }
+  .dark body[data-theme-tab="portfolio"] { --accent-text:#F472B6; }
   .dark body[data-theme-tab="setup"]     { --accent-text:#C4B5FD; }
   .dark body[data-theme-tab="history"]   { --accent-text:#38BDF8; }
   .hidden { display:none !important; }
@@ -395,13 +397,36 @@
   .toast.show { opacity:1; transform:none; pointer-events:auto; }
   .toast .ok { color:#34D399; } .toast .bad { color:#FB7185; }
 
-  /* pipeline, tailoring, analytics & assistant */
+  /* pipeline, tailoring, analytics, 4D galaxy, portfolio & assistant */
   .pipe-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:14px; }
-  .pipe-col { background:var(--surface-2); border:1px solid var(--border); border-radius:13px; padding:12px; display:flex; flex-direction:column; gap:10px; min-height:180px; }
-  .pipe-card { background:var(--surface); border:1px solid var(--border); border-radius:13px; padding:12px; box-shadow:var(--shadow);
+  .pipe-col { background:var(--surface-2); border:1px solid var(--border); border-radius:13px; padding:12px; display:flex; flex-direction:column; gap:10px; min-height:180px; transition:border-color .18s, box-shadow .18s; }
+  .pipe-col.drag-over { border-color:var(--accent); box-shadow:0 0 0 3px var(--ring); background:var(--accent-soft); }
+  .pipe-card { background:var(--surface); border:1px solid var(--border); border-radius:13px; padding:12px; box-shadow:var(--shadow); cursor:grab;
                transform-style:preserve-3d; transition:transform .22s cubic-bezier(.2,.8,.2,1), border-color .2s, box-shadow .22s; }
+  .pipe-card:active { cursor:grabbing; }
+  .pipe-card.dragging { opacity:.45; transform:scale(.97); }
   .pipe-card:hover { border-color:color-mix(in srgb, var(--accent) 50%, var(--border)); transform:perspective(800px) translateY(-3px) rotateX(3deg);
                      box-shadow:0 14px 28px -10px color-mix(in srgb, var(--accent) 28%, transparent); }
+  .bulk-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 18px; background:var(--accent-soft); border-bottom:1px solid var(--border); }
+  .galaxy-wrap { position:relative; border-radius:16px; overflow:hidden; border:1px solid rgba(99,102,241,.35);
+                 background:radial-gradient(circle at 50% 45%, #161E3B 0%, #090D1F 70%, #050814 100%); box-shadow:inset 0 0 40px rgba(99,102,241,.18); }
+  #skillGalaxy3d { width:100%; height:390px; display:block; cursor:grab; touch-action:none; }
+  #skillGalaxy3d:active { cursor:grabbing; }
+  .galaxy-hud { position:absolute; top:12px; left:12px; right:12px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; pointer-events:none; }
+  .galaxy-pill { pointer-events:auto; background:rgba(15,23,42,.82); color:#E2E8F0; border:1px solid rgba(148,163,184,.28);
+                 border-radius:99px; padding:5px 12px; font-size:12px; font-weight:600; backdrop-filter:blur(8px); display:inline-flex; align-items:center; gap:6px; }
+  .galaxy-pill button { color:#38BDF8; font-weight:700; cursor:pointer; }
+  .galaxy-pill button:hover { text-decoration:underline; }
+  .port-hero { position:relative; overflow:hidden; border-radius:18px; padding:28px; border:1px solid var(--border);
+               background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, var(--surface)), color-mix(in srgb, var(--accent-2) 14%, var(--surface)));
+               box-shadow:var(--shadow); transform-style:preserve-3d; }
+  .port-card { transition:transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s; }
+  .port-card:hover { transform:perspective(900px) translateY(-3px) rotateX(2deg); box-shadow:0 16px 32px -12px color-mix(in srgb, var(--accent) 26%, transparent); }
+  @media print {
+    .sidebar, .topbar, .aurora, #bg3d, .no-print { display:none !important; }
+    .main { margin:0 !important; padding:0 !important; }
+    .card, .port-hero { box-shadow:none !important; border-color:#cbd5e1 !important; break-inside:avoid; }
+  }
   .fbar { height:10px; border-radius:99px; background:var(--surface-3); overflow:hidden; }
   .fbar > i { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,var(--accent),var(--accent-2),var(--accent-3)); background-size:200% 100%; animation:flow 4s linear infinite; transition:width .5s ease; }
   .modal-wrap { position:fixed; inset:0; z-index:55; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(2,6,23,.52); backdrop-filter:blur(3px); }
@@ -412,6 +437,14 @@
   .switch span::after { content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:99px; background:#fff; transition:.2s; }
   .switch input:checked + span { background:var(--ok-solid); }
   .switch input:checked + span::after { transform:translateX(16px); }
+
+  /* animation studio picker */
+  .anim-card { display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:9px 11px; border-radius:11px;
+               border:1px solid var(--border); background:var(--surface-2); transition:border-color .15s, background .15s, transform .15s; cursor:pointer; }
+  .anim-card:hover { border-color:var(--border-2); background:var(--surface-3); transform:translateY(-1px); }
+  .anim-card.on { border-color:var(--accent); background:var(--accent-soft); box-shadow:0 0 0 2px var(--ring); }
+  .anim-dots { display:flex; gap:3px; flex-shrink:0; }
+  .anim-dots i { width:7px; height:7px; border-radius:99px; display:block; }
 </style>
 </head>
 <body data-theme-tab="jobs">
@@ -438,7 +471,7 @@
       </div>
     </div>
     <div class="leading-tight"><div class="tx font-extrabold text-[16px] tracking-tight">Job Seeker</div>
-      <div class="faint text-[11.5px] font-medium">3D Career Command Center</div></div>
+      <div class="faint text-[11.5px] font-medium">4D Career Command Center</div></div>
   </div>
   <nav class="p-3 space-y-1" aria-label="Main">
     <button data-tab="jobs" class="nav-item active"><i data-icon="briefcase"></i>Jobs<span class="nav-badge hidden" data-badge="jobs" title="Jobs to review"></span></button>
@@ -446,6 +479,7 @@
     <button data-tab="posts" class="nav-item"><i data-icon="megaphone"></i>Hiring Posts<span class="nav-badge hidden" data-badge="posts" title="Hiring posts collected today"></span></button>
     <button data-tab="schedules" class="nav-item"><i data-icon="clock"></i>Schedules</button>
     <button data-tab="analytics" class="nav-item"><i data-icon="bar-chart"></i>Analytics</button>
+    <button data-tab="portfolio" class="nav-item"><i data-icon="award"></i>Portfolio</button>
     <button data-tab="setup" class="nav-item"><i data-icon="user"></i>Setup &amp; Resume</button>
     <button data-tab="history" class="nav-item"><i data-icon="history"></i>History</button>
   </nav>
@@ -457,7 +491,9 @@
     </button>
     <div class="flex items-center gap-2 px-1">
       <span id="dbPill" class="db-pill"><span class="dot"></span>…</span>
-      <button class="theme-btn ml-auto" data-theme-toggle title="Switch light / dark theme" aria-label="Switch light / dark theme">
+      <button class="theme-btn ml-auto" data-anim-open title="Background animations (Light &amp; Dark)" aria-label="Background animations">
+        <i data-icon="sparkles"></i></button>
+      <button class="theme-btn" data-theme-toggle title="Switch light / dark theme" aria-label="Switch light / dark theme">
         <i data-icon="moon" class="show-light"></i><i data-icon="sun" class="show-dark"></i></button>
     </div>
   </div>
@@ -469,6 +505,7 @@
     <span class="logo !w-8 !h-8"><i data-icon="target"></i></span>
     <span class="tx font-extrabold text-[15px] tracking-tight">Job Seeker</span>
     <span class="db-pill ml-auto"><span class="dot"></span>…</span>
+    <button class="theme-btn" data-anim-open title="Background animations (Light &amp; Dark)" aria-label="Background animations"><i data-icon="sparkles"></i></button>
     <button class="theme-btn" data-theme-toggle aria-label="Switch light / dark theme"><i data-icon="moon" class="show-light"></i><i data-icon="sun" class="show-dark"></i></button>
   </div>
   <nav class="px-2 pb-2.5 flex items-center gap-1 overflow-x-auto" aria-label="Main (mobile)">
@@ -477,6 +514,7 @@
     <button data-tab="posts" class="mtab flex-1"><i data-icon="megaphone"></i>Posts<span class="nav-badge hidden" data-badge="posts"></span></button>
     <button data-tab="schedules" class="mtab flex-1"><i data-icon="clock"></i>Schedules</button>
     <button data-tab="analytics" class="mtab flex-1"><i data-icon="bar-chart"></i>Analytics</button>
+    <button data-tab="portfolio" class="mtab flex-1"><i data-icon="award"></i>Portfolio</button>
     <button data-tab="setup" class="mtab flex-1"><i data-icon="user"></i>Setup</button>
     <button data-tab="history" class="mtab flex-1"><i data-icon="history"></i>History</button>
   </nav>
@@ -607,7 +645,15 @@
           <label class="check px-1" title="Also show jobs filtered out as too senior, off-stack or weak match"><input type="checkbox" id="fAll">Include filtered-out</label>
         </div>
       </div>
-      <div class="lhead jgrid"><div class="c-score">Match</div><div class="c-main">Role &amp; Company</div><div class="c-src">Source</div>
+      <div id="bulkBar" class="hidden bulk-bar">
+        <span class="tx font-bold text-[12.5px]"><span id="bulkCount" class="mono">0</span> selected</span>
+        <button id="bulkShortlistBtn" class="btn btn-soft btn-sm">Shortlist</button>
+        <button id="bulkAppliedBtn" class="btn btn-soft btn-sm">Mark Applied</button>
+        <button id="bulkSkipBtn" class="btn btn-ghost btn-sm">Skip</button>
+        <button id="bulkAssistBtn" class="btn btn-primary btn-sm"><i data-icon="bot"></i>Assist Selected</button>
+        <button id="bulkClearBtn" class="btn btn-ghost btn-sm ml-auto">Clear</button>
+      </div>
+      <div class="lhead jgrid"><div class="c-score flex items-center gap-1.5"><input type="checkbox" id="selectAllJobs" title="Select all visible jobs" aria-label="Select all visible jobs"><span>Match</span></div><div class="c-main">Role &amp; Company</div><div class="c-src">Source</div>
         <div class="c-date">Date</div><div class="c-skills">Skills</div><div class="c-act">Actions</div></div>
       <div id="jobRows"><div class="p-5 space-y-4"><div class="skel w-2/3"></div><div class="skel w-1/2"></div><div class="skel w-3/5"></div></div></div>
       <div id="emptyJobs" class="hidden empty"></div>
@@ -632,6 +678,7 @@
   <div class="page-head flex flex-wrap items-end justify-between gap-3">
     <div><h1>Application Pipeline</h1><p>Track applications across stages and stay on top of follow-ups &amp; interviews.</p></div>
     <div class="flex flex-wrap items-center gap-2">
+      <button id="pipeExportBtn" class="btn btn-ghost btn-sm"><i data-icon="download"></i>Export Excel</button>
       <button id="pipeAssistBtn" class="btn btn-soft btn-sm"><i data-icon="bot"></i>Launch Apply Assistant</button>
       <button id="addRemBtn" class="btn btn-primary btn-sm"><i data-icon="bell"></i>Add Reminder</button>
     </div>
@@ -814,6 +861,88 @@
     <div class="card p-5 space-y-3"><div class="section-title"><span class="ico t-warn"><i data-icon="award"></i></span>Match Score Distribution</div><div id="anScores" class="space-y-2.5"></div></div>
     <div class="card p-5 space-y-3"><div class="section-title"><span class="ico t-acc"><i data-icon="megaphone"></i></span>Outreach &amp; Run Summary</div><div id="anExtras"></div></div>
   </div>
+  <div class="card p-5 space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="section-title"><span class="ico t-sky"><i data-icon="sparkles"></i></span>4D Skill Galaxy &amp; Career Spacetime</div>
+        <p class="mut text-[12px] mt-0.5">Drag to orbit in 3D, scrub the 4th dimension (Time <span class="mono">t</span>) to watch demand &amp; applications evolve.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 text-[11.5px]">
+        <span class="tag t-acc">Core Orbit</span>
+        <span class="tag t-ok">High Market Demand</span>
+        <span class="tag t-warn">Resume Focus</span>
+      </div>
+    </div>
+    <div class="galaxy-wrap">
+      <div class="galaxy-hud">
+        <span id="galaxyHud" class="galaxy-pill">Drag to orbit · Scroll to zoom · Hover any skill node</span>
+        <div class="flex items-center gap-1.5">
+          <span class="galaxy-pill"><button type="button" id="galaxySpinBtn">Spin: On</button> · <button type="button" id="galaxyResetBtn">Reset View</button></span>
+        </div>
+      </div>
+      <canvas id="skillGalaxy3d" aria-label="4D Skill Galaxy visualization"></canvas>
+    </div>
+    <div class="flex flex-wrap items-center gap-3 pt-1">
+      <button id="timePlay4d" class="btn btn-soft btn-sm"><i data-icon="play"></i><span>Play 4D Timeline</span></button>
+      <input id="timeScrub4d" type="range" min="0" max="100" value="100" class="flex-1 min-w-[160px]" aria-label="4D Spacetime Scrubber">
+      <span id="timeLabel4d" class="mono text-[12px] acc font-semibold">t = Live</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== TAB: PORTFOLIO ============================== -->
+<section id="tab-portfolio" class="hidden space-y-5">
+  <div class="page-head flex flex-wrap items-end justify-between gap-3 no-print">
+    <div><h1>Live Resume Portfolio</h1><p>Interactive showcase built automatically from your currently active resume, skills &amp; profile.</p></div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button id="portEditBtn" class="btn btn-soft btn-sm"><i data-icon="sliders"></i><span>Edit Portfolio</span></button>
+      <button id="portRefreshBtn" class="btn btn-ghost btn-sm"><i data-icon="refresh"></i>Refresh</button>
+      <button id="portPrintBtn" class="btn btn-ghost btn-sm"><i data-icon="file-text"></i>Print / PDF</button>
+      <a id="portDownloadBtn" href="/api/portfolio/export" class="btn btn-primary btn-sm"><i data-icon="download"></i>Download 3D Portfolio HTML</a>
+    </div>
+  </div>
+  <div id="portfolioEditor" class="hidden card p-5 sm:p-6 space-y-5 no-print">
+    <div class="flex flex-wrap items-center justify-between gap-3 bb pb-3">
+      <div>
+        <div class="eyebrow"><i data-icon="sliders" class="i-xs"></i>Customize Portfolio</div>
+        <h2 class="tx text-[17px] font-extrabold mt-0.5">Edit Details (Saved to Live Page &amp; 3D HTML Export)</h2>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="portResetBtn" type="button" class="btn btn-ghost btn-sm" title="Discard manual edits and re-sync from your active resume">Reset to Resume</button>
+        <button id="portCancelEditBtn" type="button" class="btn btn-ghost btn-sm">Cancel</button>
+        <button id="portSaveBtn" type="button" class="btn btn-primary btn-sm"><i data-icon="check"></i>Save Portfolio</button>
+      </div>
+    </div>
+    <div class="grid md:grid-cols-2 gap-4">
+      <label><span class="lbl">Full Name</span><input id="peName" class="field w-full" placeholder="Your Name"></label>
+      <label><span class="lbl">Headline / Role</span><input id="peHeadline" class="field w-full" placeholder="e.g. Backend Java &amp; Spring Boot Engineer"></label>
+      <label><span class="lbl">Years of Experience</span><input id="peExp" class="field w-full mono" placeholder="e.g. 2.5"></label>
+      <label><span class="lbl">Location</span><input id="peLocation" class="field w-full" placeholder="Bengaluru, India"></label>
+      <label class="md:col-span-2"><span class="lbl">Summary / About</span><textarea id="peSummary" rows="3" class="field w-full !h-auto py-2"></textarea></label>
+    </div>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2 bt">
+      <label><span class="lbl">Email</span><input id="peEmail" class="field w-full" placeholder="you@example.com"></label>
+      <label><span class="lbl">Phone</span><input id="pePhone" class="field w-full" placeholder="+91 ..."></label>
+      <label><span class="lbl">LinkedIn URL</span><input id="peLinkedin" class="field w-full" placeholder="https://linkedin.com/in/..."></label>
+      <label><span class="lbl">GitHub URL</span><input id="peGithub" class="field w-full" placeholder="https://github.com/..."></label>
+      <label><span class="lbl">Website / Portfolio URL</span><input id="peWeb" class="field w-full" placeholder="https://..."></label>
+      <label><span class="lbl">Target Roles (comma-separated)</span><input id="peRoles" class="field w-full" placeholder="Java Developer, Backend Engineer"></label>
+    </div>
+    <div class="grid md:grid-cols-3 gap-3 pt-2 bt">
+      <label><span class="lbl">Core Skills (comma-separated)</span><textarea id="peSkCore" rows="2" class="field w-full !h-auto py-2"></textarea></label>
+      <label><span class="lbl">Secondary Skills (comma-separated)</span><textarea id="peSkSec" rows="2" class="field w-full !h-auto py-2"></textarea></label>
+      <label><span class="lbl">Tools &amp; Ecosystem (comma-separated)</span><textarea id="peSkTools" rows="2" class="field w-full !h-auto py-2"></textarea></label>
+    </div>
+    <div class="grid md:grid-cols-2 gap-4 pt-2 bt">
+      <label><span class="lbl">Experience &amp; Highlights (one item per line)</span><textarea id="peExperience" rows="5" class="field w-full !h-auto py-2 text-[12.5px]"></textarea></label>
+      <label><span class="lbl">Featured Projects (one item per line)</span><textarea id="peProjects" rows="5" class="field w-full !h-auto py-2 text-[12.5px]"></textarea></label>
+      <label><span class="lbl">Education (one item per line)</span><textarea id="peEducation" rows="3" class="field w-full !h-auto py-2 text-[12.5px]"></textarea></label>
+      <label><span class="lbl">Certifications (one item per line)</span><textarea id="peCerts" rows="3" class="field w-full !h-auto py-2 text-[12.5px]"></textarea></label>
+    </div>
+  </div>
+  <div id="portfolioView" class="space-y-5">
+    <div class="card p-6"><div class="skel w-1/3"></div><div class="skel w-2/3 mt-3"></div></div>
+  </div>
 </section>
 
 <!-- ============================== TAB: SETUP ============================== -->
@@ -942,6 +1071,23 @@
           <p id="aiHint" class="mut text-[12px] mt-1.5"></p>
         </div>
         <div class="rounded-xl p-4" style="border:1px solid var(--border);background:var(--surface-2)">
+          <div class="tx font-semibold text-[13px] flex items-center gap-2"><i data-icon="bell" class="acc"></i>Notifications &amp; Alerts</div>
+          <div class="space-y-2.5 mt-2.5">
+            <label class="check"><input type="checkbox" id="notifDeskMatch" checked>Desktop alert for strong matches</label>
+            <label class="check"><input type="checkbox" id="notifDeskRem" checked>Desktop alert when follow-up reminders are due</label>
+            <label class="block"><span class="lbl">Minimum match % for alerts</span><input id="notifMinScore" type="number" min="0" max="100" value="75" class="field w-28 mono"></label>
+            <label class="block"><span class="lbl">Webhook URL (Discord / Slack / custom)</span><input id="notifWebhook" class="field w-full" placeholder="https://hooks.example.com/..."></label>
+            <div class="grid grid-cols-2 gap-2">
+              <label><span class="lbl">Telegram Bot Token</span><input id="notifTgToken" class="field w-full mono" placeholder="123456:ABC..."></label>
+              <label><span class="lbl">Telegram Chat ID</span><input id="notifTgChat" class="field w-full mono" placeholder="987654321"></label>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button id="notifPermBtn" type="button" class="btn btn-ghost btn-sm"><i data-icon="bell"></i>Enable Desktop Alerts</button>
+              <button id="notifSaveTestBtn" type="button" class="btn btn-soft btn-sm"><i data-icon="check"></i>Save &amp; Test Alert</button>
+            </div>
+          </div>
+        </div>
+        <div class="rounded-xl p-4" style="border:1px solid var(--border);background:var(--surface-2)">
           <div class="tx font-semibold text-[13px] flex items-center gap-2"><i data-icon="database" class="acc"></i>Database</div>
           <div id="dbInfo" class="mt-2.5"></div>
           <p class="mut text-[12px] mt-2.5 leading-relaxed">SQLite works out of the box. To use MySQL, copy <code>.env.example</code> to <code>.env</code>,
@@ -999,6 +1145,25 @@
         <button id="applyCloseBtn" class="icon-btn" title="Minimize" aria-label="Minimize"><i data-icon="x"></i></button>
       </div>
     </div>
+    <div id="applyLaunchBox" class="rounded-xl p-3.5 space-y-2.5" style="border:1px solid var(--border);background:var(--surface-2)">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="tx font-semibold text-[12.5px]">Queue Filters &amp; Auto-Submit Safety</div>
+        <span class="faint text-[11.5px]">Daily cap: 25</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5" id="appSourcesWrap">
+        <label class="ptoggle"><input type="checkbox" class="appsrc" value="unstop" checked><span>Unstop</span></label>
+        <label class="ptoggle"><input type="checkbox" class="appsrc" value="linkedin"><span>LinkedIn</span></label>
+        <label class="ptoggle"><input type="checkbox" class="appsrc" value="naukri"><span>Naukri</span></label>
+        <label class="ptoggle"><input type="checkbox" class="appsrc" value="indeed"><span>Indeed</span></label>
+        <label class="ptoggle"><input type="checkbox" class="appsrc" value="foundit"><span>Foundit</span></label>
+      </div>
+      <div class="flex flex-wrap items-end gap-3">
+        <label><span class="lbl">Min match %</span><input id="appMinScore" type="number" min="0" max="100" value="70" class="field field-sm w-20 mono"></label>
+        <label><span class="lbl">Max jobs</span><input id="appLimit" type="number" min="1" max="25" value="5" class="field field-sm w-20 mono"></label>
+        <label class="check pb-1.5"><input type="checkbox" id="appAutoSubmit">Auto-submit when all fields are known</label>
+        <button id="appLaunchBtn" class="btn btn-primary btn-sm ml-auto"><i data-icon="bot"></i>Start Assistant</button>
+      </div>
+    </div>
     <div class="bar"><div id="applyBar" style="width:0%"></div></div>
     <div id="applyPromptBox" class="hidden banner p-4 space-y-3"></div>
     <div id="applyLog" class="log max-h-56"></div>
@@ -1025,6 +1190,50 @@
     <div class="flex justify-end gap-2">
       <button id="remCancelBtn" class="btn btn-ghost btn-sm">Cancel</button>
       <button id="remSaveBtn" class="btn btn-primary btn-sm"><i data-icon="check"></i>Save Reminder</button>
+    </div>
+  </div>
+</div>
+
+<!-- Background Animation Studio Modal -->
+<div id="animModal" class="hidden modal-wrap" role="dialog" aria-modal="true" aria-labelledby="animModalTitle">
+  <div class="modal-card p-5 space-y-4 !max-w-3xl">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <div class="eyebrow"><i data-icon="sparkles" class="i-xs"></i>Visual Theme Engine</div>
+        <h3 id="animModalTitle" class="tx text-[17px] font-extrabold mt-1">Light &amp; Dark Background Animations</h3>
+        <div id="animActiveHint" class="mut text-[12.5px] mt-0.5">Choose a different animation manually for Light Mode and Dark Mode.</div>
+      </div>
+      <button id="animCloseBtn" class="icon-btn" aria-label="Close"><i data-icon="x"></i></button>
+    </div>
+    <div class="flex flex-wrap items-center gap-3 p-3 rounded-xl" style="border:1px solid var(--border);background:var(--surface-2)">
+      <div class="seg" id="animThemeSeg" role="group" aria-label="Active theme">
+        <button data-v="light"><i data-icon="sun" class="i-xs"></i>Light Mode</button>
+        <button data-v="dark"><i data-icon="moon" class="i-xs"></i>Dark Mode</button>
+      </div>
+      <label class="check text-[12.5px]"><input type="checkbox" id="animAurora" checked>Aurora glow orbs</label>
+      <label class="flex items-center gap-2 ml-auto text-[12px] mut">Speed
+        <select id="animSpeed" class="field field-sm">
+          <option value="0.6">Gentle</option>
+          <option value="1" selected>Normal</option>
+          <option value="1.8">Dynamic</option>
+        </select>
+      </label>
+    </div>
+    <div class="grid md:grid-cols-2 gap-4">
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="tx font-bold text-[13px] flex items-center gap-1.5"><i data-icon="sun" class="i-xs"></i>Light Mode Animation</span>
+          <span class="faint text-[11.5px]">Click to preview &amp; save</span>
+        </div>
+        <div id="animLightGrid" class="space-y-1.5 max-h-[330px] overflow-auto pr-1"></div>
+      </div>
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="tx font-bold text-[13px] flex items-center gap-1.5"><i data-icon="moon" class="i-xs"></i>Dark Mode Animation</span>
+          <span class="faint text-[11.5px]">Click to preview &amp; save</span>
+        </div>
+        <div id="animDarkGrid" class="space-y-1.5 max-h-[330px] overflow-auto pr-1"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -1101,7 +1310,8 @@ const state = {
   tab: "jobs", page: 1, pageSize: savedSize("pageSize"), pPage: 1, pPageSize: savedSize("pPageSize"),
   config: null, meta: null, postsMeta: null, jobs: {}, posts: {}, lastSeq: 0, replayUntil: 0,
   running: false, kind: null, logKind: null, lastStatus: null, showAllSkills: false, drawer: null,
-  jStatus: "", pStatus: "", pContact: "",
+  jStatus: "", pStatus: "", pContact: "", selectedIds: new Set(), sessions: {}, analyticsData: null,
+  galaxyT: 1, galaxyPlaying: false, remAlerted: false,
 };
 
 const FIT = { STRONG_MATCH: ["Strong", "t-ok", "var(--ok-solid)"], GOOD_MATCH: ["Good", "t-warn", "#F59E0B"],
@@ -1153,26 +1363,101 @@ const qs = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== 
 const fail = (err) => toast(err.message, false);
 const csv = (text) => (text || "").split(",").map(s => s.trim()).filter(Boolean);
 
-// ------------------------------------------------------------------ theme
+// ------------------------------------------------------------------ theme & background animations
+const BG_ANIMS = [
+  { id: "tesseract", name: "4D Tesseract & Crystal", desc: "Hypercube rotating in XW/YW + 3D icosahedron", colors: ["#6366F1", "#22D3EE", "#EC4899"] },
+  { id: "dna",       name: "3D Double Helix DNA",    desc: "Twin twisting chromatic strands & base rungs",   colors: ["#06B6D4", "#8B5CF6", "#10B981"] },
+  { id: "galaxy",    name: "Neural Constellation",   desc: "Interactive 3D nodes & laser mesh",             colors: ["#38BDF8", "#818CF8", "#F472B6"] },
+  { id: "waves",     name: "4D Silk Ribbons",        desc: "Flowing harmonic plasma waves across screen",   colors: ["#EC4899", "#F59E0B", "#6366F1"] },
+  { id: "warp",      name: "Cosmic Warp Drive",      desc: "3D radial starlight acceleration streaks",      colors: ["#22D3EE", "#A855F7", "#FDE047"] },
+  { id: "matrix",    name: "Neon Code Rain",         desc: "Cascading luminous digital glyph streams",      colors: ["#10B981", "#22D3EE", "#6366F1"] },
+  { id: "atom",      name: "3D Atomic Orbitals",     desc: "Tilted gyroscopic electron rings & core",       colors: ["#F59E0B", "#EC4899", "#06B6D4"] },
+  { id: "petals",    name: "3D Origami & Bokeh",     desc: "Drifting 3D crystal facets & soft glow",        colors: ["#F472B6", "#34D399", "#60A5FA"] },
+  { id: "none",      name: "Clean Minimal (Off)",    desc: "Disable 3D canvas animation for this mode",     colors: ["#94A3B8", "#64748B", "#CBD5E1"] },
+];
+const animStore = {
+  get: (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+};
+let animLight = animStore.get("animLight", "waves");
+let animDark = animStore.get("animDark", "tesseract");
+let animSpeed = +(animStore.get("animSpeed", "1")) || 1;
+let animAurora = animStore.get("animAurora", "1") !== "0";
+
+function activeBgAnim() {
+  return document.documentElement.classList.contains("dark") ? animDark : animLight;
+}
+function applyAnimPrefs() {
+  const mode = document.documentElement.classList.contains("dark") ? "dark" : "light";
+  document.body.dataset.bgAnim = activeBgAnim();
+  const aur = $(".aurora");
+  if (aur) aur.classList.toggle("hidden", !animAurora);
+  if ($("#animAurora")) $("#animAurora").checked = animAurora;
+  if ($("#animSpeed")) $("#animSpeed").value = String(animSpeed);
+  if ($("#animThemeSeg")) syncSeg("#animThemeSeg", mode);
+  const info = BG_ANIMS.find(a => a.id === activeBgAnim()) || BG_ANIMS[0];
+  if ($("#animActiveHint")) {
+    $("#animActiveHint").textContent = `Active (${mode === "dark" ? "Dark" : "Light"} Mode): ${info.name} — each mode saves its own pick.`;
+  }
+  renderAnimGrids();
+}
+function renderAnimGrids() {
+  const renderCol = (el, selected, mode) => {
+    if (!el) return;
+    el.innerHTML = BG_ANIMS.map(a => {
+      const on = a.id === selected;
+      return `<button type="button" class="anim-card ${on ? "on" : ""}" data-anim-mode="${mode}" data-anim-id="${a.id}">
+        <span class="anim-dots">${a.colors.map(c => `<i style="background:${c}"></i>`).join("")}</span>
+        <span class="min-w-0 flex-1">
+          <span class="block tx font-semibold text-[12.5px] leading-tight">${esc(a.name)}</span>
+          <span class="block mut text-[11px] truncate mt-0.5">${esc(a.desc)}</span>
+        </span>
+        ${on ? `<span class="tag t-acc !py-0 !px-1.5 !text-[10px]">Active</span>` : ""}
+      </button>`;
+    }).join("");
+  };
+  renderCol($("#animLightGrid"), animLight, "light");
+  renderCol($("#animDarkGrid"), animDark, "dark");
+}
 function setTheme(theme) {
   document.documentElement.classList.toggle("dark", theme === "dark");
-  try { localStorage.setItem("theme", theme); } catch (e) {}
+  animStore.set("theme", theme);
+  applyAnimPrefs();
 }
 $$("[data-theme-toggle]").forEach(b => b.onclick = () => setTheme(document.documentElement.classList.contains("dark") ? "light" : "dark"));
+$$("[data-anim-open]").forEach(b => b.onclick = () => { applyAnimPrefs(); $("#animModal").classList.remove("hidden"); });
+if ($("#animCloseBtn")) $("#animCloseBtn").onclick = () => $("#animModal").classList.add("hidden");
+if ($("#animModal")) {
+  $("#animModal").addEventListener("click", (e) => {
+    if (e.target.id === "animModal") $("#animModal").classList.add("hidden");
+    const card = e.target.closest("[data-anim-id]");
+    if (card) {
+      const id = card.dataset.animId, mode = card.dataset.animMode;
+      if (mode === "light") { animLight = id; animStore.set("animLight", id); setTheme("light"); }
+      else { animDark = id; animStore.set("animDark", id); setTheme("dark"); }
+      const info = BG_ANIMS.find(a => a.id === id);
+      toast(`${mode === "dark" ? "Dark" : "Light"} animation: ${info ? info.name : id}`);
+    }
+  });
+  bindSeg("#animThemeSeg", (v) => setTheme(v));
+  $("#animAurora").onchange = () => { animAurora = $("#animAurora").checked; animStore.set("animAurora", animAurora ? "1" : "0"); applyAnimPrefs(); };
+  $("#animSpeed").onchange = () => { animSpeed = +$("#animSpeed").value || 1; animStore.set("animSpeed", String(animSpeed)); applyAnimPrefs(); };
+}
 
 // ------------------------------------------------------------------ tabs
 function showTab(name) {
   document.body.dataset.themeTab = name;
   $$("[data-tab]").forEach(x => x.classList.toggle("active", x.dataset.tab === name));
-  ["jobs", "pipeline", "posts", "schedules", "analytics", "setup", "history"].forEach(t => $(`#tab-${t}`).classList.toggle("hidden", t !== name));
+  ["jobs", "pipeline", "posts", "schedules", "analytics", "portfolio", "setup", "history"].forEach(t => $(`#tab-${t}`).classList.toggle("hidden", t !== name));
   state.tab = name;
   updateLiveBar();
   if (name === "pipeline") { loadPipeline().catch(fail); loadReminders().catch(fail); }
   if (name === "schedules") loadSchedules().catch(fail);
   if (name === "analytics") loadAnalytics().catch(fail);
+  if (name === "portfolio") loadPortfolio().catch(fail);
   if (name === "history") loadRuns().catch(fail);
   if (name === "posts") { loadPostsMeta().catch(fail); loadPosts().catch(fail); }
-  if (name === "setup") loadConfig().catch(fail);
+  if (name === "setup") { loadConfig().catch(fail); loadBrowserStatus().catch(() => {}); }
   window.scrollTo({ top: 0 });
 }
 $$("[data-tab]").forEach(b => b.onclick = () => showTab(b.dataset.tab));
@@ -1300,8 +1585,9 @@ function jobRow(j) {
   const sub = [j.posted_text, j.apply_type].filter(Boolean).map(esc).join(" · ");
   const title = j.job_url ? `<a href="${esc(j.job_url)}" target="_blank" rel="noopener" class="row-title">${esc(j.title)}</a>`
                           : `<span class="row-title">${esc(j.title)}</span>`;
+  const checked = state.selectedIds.has(Number(j.id));
   return `<div class="lrow jgrid ${skipped ? "dim" : ""}" data-id="${j.id}">
-    <div class="c-score">${scoreCell(j.match_score, j.resume_fit)}</div>
+    <div class="c-score flex items-start gap-2"><input type="checkbox" class="jchk mt-1" data-jid="${j.id}" ${checked ? "checked" : ""} aria-label="Select job"><div>${scoreCell(j.match_score, j.resume_fit)}</div></div>
     <div class="c-main min-w-0"><div class="flex flex-wrap items-center gap-1.5">${title}${checkJd}${statusTag}${stageBadge}</div>
       <div class="row-sub">${esc([j.company, j.location].filter(Boolean).join(" · "))}</div></div>
     <div class="c-src min-w-0">${sourceBadge(j.source)}<div class="row-meta">${sub}<span class="m-date mono">${sub ? " · " : ""}${esc(j.scraped_date)}</span></div></div>
@@ -1315,6 +1601,13 @@ function jobRow(j) {
       <button class="icon-btn wide" data-act="jd" title="View JD, Tailor &amp; Assist">${icon("file-text", "i-xs")}JD</button>
     </div></div>`;
 }
+function syncBulkBar() {
+  const n = state.selectedIds.size;
+  $("#bulkBar").classList.toggle("hidden", n === 0);
+  $("#bulkCount").textContent = n;
+  const visibleIds = Object.keys(state.jobs).map(Number);
+  $("#selectAllJobs").checked = visibleIds.length > 0 && visibleIds.every(id => state.selectedIds.has(id));
+}
 async function loadJobs() {
   const data = await api(`/api/jobs?${qs({ ...filters(), page: state.page, page_size: state.pageSize })}`);
   state.page = data.page;                                   // the server clamps it (e.g. after filtering)
@@ -1326,6 +1619,7 @@ async function loadJobs() {
     if (!sameFilters({}, filters(), JOB_DEFAULTS)) emptyState(empty, "filter", "No jobs match these filters", "Try another date, status or search term.", "jobs");
     else emptyState(empty, "inbox", "No jobs yet", 'Click <b class="tx">Find Jobs</b> above to start your first search.');
   }
+  syncBulkBar();
   renderPager({ info: "#pageInfo", prev: "#prevPage", next: "#nextPage", pager: "#pager", nums: "#pageNums" }, data, "jobs");
 }
 async function goToPage(n) {
@@ -1347,6 +1641,33 @@ async function setJobStatus(id, act) {
     loadMeta().catch(() => {});
   } catch (err) { fail(err); }
 }
+$("#jobRows").addEventListener("change", (e) => {
+  const chk = e.target.closest(".jchk"); if (!chk) return;
+  const id = +chk.dataset.jid;
+  if (chk.checked) state.selectedIds.add(id); else state.selectedIds.delete(id);
+  syncBulkBar();
+});
+$("#selectAllJobs").onchange = () => {
+  const on = $("#selectAllJobs").checked;
+  Object.keys(state.jobs).forEach(id => on ? state.selectedIds.add(+id) : state.selectedIds.delete(+id));
+  $$("#jobRows .jchk").forEach(c => c.checked = on);
+  syncBulkBar();
+};
+async function runBulkJobs(payload, msg) {
+  const ids = [...state.selectedIds]; if (!ids.length) return;
+  try {
+    const res = await api("/api/jobs/bulk", jsonOpts("POST", { job_ids: ids, ...payload }));
+    state.selectedIds.clear(); syncBulkBar();
+    toast(`${msg} (${res.updated})`);
+    loadJobs().catch(fail); loadMeta().catch(() => {});
+    if (state.tab === "pipeline") loadPipeline().catch(() => {});
+  } catch (err) { fail(err); }
+}
+$("#bulkShortlistBtn").onclick = () => runBulkJobs({ pipeline_stage: "SHORTLISTED" }, "Shortlisted");
+$("#bulkAppliedBtn").onclick = () => runBulkJobs({ apply_status: "APPLIED" }, "Marked applied");
+$("#bulkSkipBtn").onclick = () => runBulkJobs({ apply_status: "SKIPPED" }, "Skipped");
+$("#bulkAssistBtn").onclick = () => { const ids = [...state.selectedIds]; if (ids.length) startAssist(ids); };
+$("#bulkClearBtn").onclick = () => { state.selectedIds.clear(); $$("#jobRows .jchk").forEach(c => c.checked = false); syncBulkBar(); };
 $("#jobRows").addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-act]"); if (!btn) return;
   const id = btn.closest(".lrow").dataset.id;
@@ -1394,7 +1715,7 @@ function closeDrawer() {
 }
 $("#drawerBg").onclick = closeDrawer; $("#drawerClose").onclick = closeDrawer;
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeDrawer();
+  if (e.key === "Escape") { closeDrawer(); if ($("#animModal")) $("#animModal").classList.add("hidden"); }
   const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
   if (e.key === "/" && !typing && (state.tab === "jobs" || state.tab === "posts")) { e.preventDefault(); $(state.tab === "jobs" ? "#fQ" : "#pQ").focus(); }
 });
@@ -1431,6 +1752,7 @@ function renderDrawerActions() {
     const done = it.status === "CONTACTED", skipped = it.status === "SKIPPED";
     $("#dActions").innerHTML = `<div class="flex items-center gap-2 mr-auto">${score}</div>
       ${it.post_url ? `<a class="btn btn-primary btn-sm" target="_blank" rel="noopener" href="${esc(it.post_url)}">Open Post${icon("external", "i-xs")}</a>` : ""}
+      <button class="btn btn-soft btn-sm" data-dact="OUTREACH">${icon("send")}Draft Outreach</button>
       ${it.primary_email ? `<button class="btn btn-ghost btn-sm" data-copy="${esc(it.primary_email)}" title="${esc(it.primary_email)}">${icon("mail")}Copy Email</button>` : ""}
       ${it.primary_phone ? `<button class="btn btn-ghost btn-sm" data-copy="${esc(it.primary_phone)}" title="${esc(it.primary_phone)}">${icon("phone")}Copy Phone</button>` : ""}
       <button class="btn btn-sm ${done ? "btn-ok" : "btn-ghost"}" data-dact="CONTACTED">${icon("check")}${done ? "Contacted" : "Mark Contacted"}</button>
@@ -1441,6 +1763,7 @@ $("#dActions").addEventListener("click", (e) => {
   const b = e.target.closest("[data-dact]"); const d = state.drawer; if (!b || !d) return;
   const act = b.dataset.dact;
   if (act === "TAILOR") return openTailorPanel(d.item);
+  if (act === "OUTREACH") return openPostOutreach(d.item);
   if (act === "ASSIST") return startAssist([d.item.id]);
   if (act === "REMIND") return openRemModal(d.item);
   (d.type === "job" ? setJobStatus : setPostStatus)(d.item.id, act);
@@ -1459,6 +1782,43 @@ async function openJd(id) {
   $("#dBody").innerHTML = (j.segments || []).map(([t, skill]) => skill ? `<mark class="skill" title="${esc(skill)}">${esc(t)}</mark>` : esc(t)).join("")
     || '<span class="faint">No description saved for this job.</span>';
   renderDrawerActions(); openDrawer();
+}
+async function openPostOutreach(post, tone = "professional") {
+  const box = $("#dTailor");
+  box.classList.remove("hidden");
+  box.innerHTML = `<div class="flex items-center gap-2 text-[13px]">${icon("loader", "spin acc")}Drafting personalized email &amp; DM…</div>`;
+  try {
+    const data = await api(`/api/posts/${post.id}/outreach`, jsonOpts("POST", { tone, use_ai: false }));
+    box.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="eyebrow">${icon("send", "i-xs")}Cold Outreach Draft</span>
+        <div class="flex items-center gap-2">
+          <select id="oTone" class="field field-sm">
+            <option value="professional" ${tone === "professional" ? "selected" : ""}>Professional</option>
+            <option value="concise" ${tone === "concise" ? "selected" : ""}>Concise</option>
+          </select>
+          <button id="oRegen" class="btn btn-soft btn-sm">${icon("refresh")}Refresh</button>
+        </div>
+      </div>
+      <div><div class="lbl">Email Subject</div>
+        <div class="flex gap-2"><input id="oSubj" class="field flex-1" value="${esc(data.subject)}">
+          <button id="oCopySubj" class="btn btn-ghost btn-sm">${icon("copy")}</button></div></div>
+      <div><div class="lbl">Cold Email</div>
+        <textarea id="oEmail" rows="6" class="field w-full !h-auto py-2 text-[12.5px] leading-relaxed">${esc(data.email_body)}</textarea>
+        <div class="flex flex-wrap gap-2 mt-2">
+          <button id="oCopyEmail" class="btn btn-primary btn-sm">${icon("copy")}Copy Email</button>
+          ${data.mailto_url ? `<a href="${esc(data.mailto_url)}" class="btn btn-soft btn-sm">${icon("mail")}Open Mail App</a>` : ""}
+          <button id="oMarkDone" class="btn btn-ok btn-sm">${icon("check")}Mark Contacted</button>
+        </div></div>
+      <div><div class="lbl">LinkedIn DM (Short)</div>
+        <textarea id="oDm" rows="3" class="field w-full !h-auto py-2 text-[12.5px]">${esc(data.dm_message || "")}</textarea>
+        <button id="oCopyDm" class="btn btn-ghost btn-sm mt-1.5">${icon("copy")}Copy DM</button></div>`;
+    $("#oRegen").onclick = () => openPostOutreach(post, $("#oTone").value);
+    $("#oCopySubj").onclick = () => copyText($("#oSubj").value);
+    $("#oCopyEmail").onclick = () => copyText($("#oEmail").value);
+    $("#oCopyDm").onclick = () => copyText($("#oDm").value);
+    $("#oMarkDone").onclick = () => setPostStatus(post.id, "CONTACTED");
+  } catch (err) { fail(err); }
 }
 
 // ------------------------------------------------------------------ scraping + live progress (SSE)
@@ -1548,6 +1908,13 @@ function selectedPrefSources() {
   if (!state.config) return ["linkedin", "naukri", "google"];
   return $$(".csrc:checked").map(x => x.value);
 }
+async function loadBrowserStatus() {
+  try {
+    const res = await api("/api/browser/status");
+    state.sessions = res.sessions || {};
+    renderBrowserAccounts();
+  } catch (e) {}
+}
 function renderBrowserAccounts(st = state.lastStatus || {}) {
   const srcs = selectedPrefSources();
   const loginSrcs = srcs.filter(s => ACCOUNT_SOURCES[s] && ACCOUNT_SOURCES[s].needsLogin);
@@ -1555,8 +1922,12 @@ function renderBrowserAccounts(st = state.lastStatus || {}) {
   $("#signInAccounts").innerHTML = srcs.map(s => {
     const info = ACCOUNT_SOURCES[s]; if (!info) return "";
     if (!info.needsLogin) return `<span class="tag t-neu">${esc(info.label)} · ${esc(info.note)}</span>`;
+    const sess = state.sessions[s];
+    const badge = sess === true ? '<span class="tag t-ok !py-0 !px-1.5 !text-[10.5px]">Signed In</span>'
+      : sess === false ? '<span class="tag t-warn !py-0 !px-1.5 !text-[10.5px]">Login Needed</span>'
+      : '<span class="tag t-acc !py-0 !px-1.5 !text-[10.5px]">Required</span>';
     return `<button type="button" class="btn btn-soft btn-sm" data-login-src="${esc(s)}" ${busy ? "disabled" : ""} title="Open ${esc(info.label)} sign-in page">
-      ${icon("log-in", "i-xs")}<span>${esc(info.label)}</span><span class="tag t-acc !py-0 !px-1.5 !text-[10.5px]">Required</span>
+      ${icon("log-in", "i-xs")}<span>${esc(info.label)}</span>${badge}
     </button>`;
   }).join("") || '<span class="faint text-[12px]">Select sources above to require browser accounts.</span>';
   const b = $("#signInBtn");
@@ -1625,15 +1996,26 @@ function statusSoon() {
     finally { statusBusy = false; if (statusDirty) { statusDirty = false; statusSoon(); } }
   }, 400);
 }
+function notifyDesktop(title, body, tagKey) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  try { new Notification(title, { body, tag: tagKey || undefined }); } catch (e) {}
+}
 function connectEvents() {
   const es = new EventSource(`/api/scrape/events?after=${state.lastSeq}`);
   es.onmessage = (msg) => {
     const e = JSON.parse(msg.data); state.lastSeq = e.seq; logLine(e);
     const live = e.seq > state.replayUntil;            // replayed history after a reload: no toasts
-    if (e.type === "job_saved" || e.type === "apply_job_done") refreshSoon();
+    if (e.type === "job_saved") {
+      refreshSoon();
+      const nc = (state.config && state.config.notifications) || {};
+      if (live && nc.desktop_strong_match !== false && typeof e.score === "number" && e.score >= (nc.min_alert_score ?? 75)) {
+        notifyDesktop(`Strong Match (${e.score}%)`, e.message, `job-${e.seq}`);
+      }
+    }
+    if (e.type === "apply_job_done") refreshSoon();
     if (e.type === "apply_prompt" && live) $("#applyModal").classList.remove("hidden");
     if (e.type === "action_required" && live) { $("#actionBanner").classList.remove("hidden"); $("#actionText").textContent = e.message; }
-    if (e.type === "browser_closed" && live) toast(e.message);
+    if (e.type === "browser_closed" && live) { toast(e.message); loadBrowserStatus().catch(() => {}); }
     if (e.type === "run_finished") { if (live) toast(e.message, e.status !== "FAILED"); refreshAll(); }
     statusSoon();
   };
@@ -1798,6 +2180,43 @@ async function openPost(id) {
     ? `<div class="ocr-box"><div class="eyebrow !text-[11px] mb-2" style="color:var(--vio)">${icon("image", "i-xs")}[Image Text] read by OCR</div>${esc(p.image_ocr_text)}</div>` : "");
   renderDrawerActions(); openDrawer();
 }
+async function openPostOutreach(post, tone = "professional") {
+  const box = $("#dTailor");
+  box.classList.remove("hidden");
+  box.innerHTML = `<div class="flex items-center gap-2 text-[13px]">${icon("loader", "spin acc")}Drafting personalized email &amp; DM…</div>`;
+  try {
+    const data = await api(`/api/posts/${post.id}/outreach`, jsonOpts("POST", { tone, use_ai: false }));
+    box.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="eyebrow">${icon("send", "i-xs")}Cold Outreach Draft</span>
+        <div class="flex items-center gap-2">
+          <select id="oTone" class="field field-sm">
+            <option value="professional" ${tone === "professional" ? "selected" : ""}>Professional</option>
+            <option value="concise" ${tone === "concise" ? "selected" : ""}>Concise</option>
+          </select>
+          <button id="oRegen" class="btn btn-soft btn-sm">${icon("refresh")}Refresh</button>
+        </div>
+      </div>
+      <div><div class="lbl">Email Subject</div>
+        <div class="flex gap-2"><input id="oSubj" class="field flex-1" value="${esc(data.subject)}">
+          <button id="oCopySubj" class="btn btn-ghost btn-sm">${icon("copy")}</button></div></div>
+      <div><div class="lbl">Cold Email</div>
+        <textarea id="oEmail" rows="6" class="field w-full !h-auto py-2 text-[12.5px] leading-relaxed">${esc(data.email_body)}</textarea>
+        <div class="flex flex-wrap gap-2 mt-2">
+          <button id="oCopyEmail" class="btn btn-primary btn-sm">${icon("copy")}Copy Email</button>
+          ${data.mailto_url ? `<a href="${esc(data.mailto_url)}" class="btn btn-soft btn-sm">${icon("mail")}Open Mail App</a>` : ""}
+          <button id="oMarkDone" class="btn btn-ok btn-sm">${icon("check")}Mark Contacted</button>
+        </div></div>
+      <div><div class="lbl">LinkedIn DM (Short)</div>
+        <textarea id="oDm" rows="3" class="field w-full !h-auto py-2 text-[12.5px]">${esc(data.dm_message || "")}</textarea>
+        <button id="oCopyDm" class="btn btn-ghost btn-sm mt-1.5">${icon("copy")}Copy DM</button></div>`;
+    $("#oRegen").onclick = () => openPostOutreach(post, $("#oTone").value);
+    $("#oCopySubj").onclick = () => copyText($("#oSubj").value);
+    $("#oCopyEmail").onclick = () => copyText($("#oEmail").value);
+    $("#oCopyDm").onclick = () => copyText($("#oDm").value);
+    $("#oMarkDone").onclick = () => setPostStatus(post.id, "CONTACTED");
+  } catch (err) { fail(err); }
+}
 bindSeg("#pStatusSeg", (v) => { state.pStatus = v; refilterPosts(); });
 bindSeg("#pContactSeg", (v) => { state.pContact = v; refilterPosts(); });
 $("#pDatePick").onchange = refilterPosts;
@@ -1909,8 +2328,40 @@ async function loadConfig() {
   $("#apTitle").value = ap.current_title || ""; $("#apCompany").value = ap.current_company || "";
   $("#apExp").value = ap.total_experience || ""; $("#apNotice").value = ap.notice_period || "";
   $("#apCtc").value = ap.current_ctc || ""; $("#apEctc").value = ap.expected_ctc || "";
+  const nc = c.notifications || {};
+  $("#notifDeskMatch").checked = nc.desktop_strong_match !== false;
+  $("#notifDeskRem").checked = nc.desktop_reminders !== false;
+  $("#notifMinScore").value = nc.min_alert_score ?? 75;
+  $("#notifWebhook").value = nc.webhook_url || "";
+  $("#notifTgToken").value = nc.telegram_bot_token || "";
+  $("#notifTgChat").value = nc.telegram_chat_id || "";
   renderQaRules();
 }
+$("#notifPermBtn").onclick = async () => {
+  if (!("Notification" in window)) return toast("Browser desktop notifications are not supported here", false);
+  const perm = await Notification.requestPermission();
+  toast(perm === "granted" ? "Desktop alerts enabled!" : `Permission: ${perm}`, perm === "granted");
+};
+$("#notifSaveTestBtn").onclick = async () => {
+  const next = {
+    desktop_strong_match: $("#notifDeskMatch").checked,
+    desktop_reminders: $("#notifDeskRem").checked,
+    min_alert_score: Math.max(0, Math.min(100, +$("#notifMinScore").value || 75)),
+    webhook_url: $("#notifWebhook").value.trim(),
+    telegram_bot_token: $("#notifTgToken").value.trim(),
+    telegram_chat_id: $("#notifTgChat").value.trim(),
+  };
+  const ok = await saveConfig("notifications", next, "Notifications", false);
+  if (!ok) return;
+  try {
+    const res = await api("/api/notifications/test", jsonOpts("POST", {}));
+    notifyDesktop("Job Seeker Alerts Ready", "Strong match & reminder notifications are enabled.", "test-alert");
+    const ext = [];
+    if (res.sent.webhook) ext.push("Webhook sent");
+    if (res.sent.telegram) ext.push("Telegram sent");
+    toast(ext.length ? `Saved & ${ext.join(", ")}` : "Notification settings saved");
+  } catch (err) { fail(err); }
+};
 function renderQaRules() {
   const rules = (state.config && state.config.qa_rules) || [];
   $("#qaCount").textContent = rules.length;
@@ -2040,6 +2491,8 @@ state.pipeStage = "";
 bindSeg("#pipeStageSeg", (v) => { state.pipeStage = v; syncSeg("#pipeStageSeg", v); loadPipeline().catch(fail); });
 let pipeTimer; $("#pipeQ").oninput = () => { clearTimeout(pipeTimer); pipeTimer = setTimeout(() => loadPipeline().catch(fail), 250); };
 
+$("#pipeExportBtn").onclick = () => download(`/api/pipeline/export?${qs({ stage: state.pipeStage, q: $("#pipeQ").value.trim() })}`, $("#pipeExportBtn"), "pipeline");
+
 async function loadPipeline() {
   const data = await api(`/api/pipeline?${qs({ stage: state.pipeStage, q: $("#pipeQ").value.trim() })}`);
   const cols = state.pipeStage ? [state.pipeStage] : PIPE_STAGES;
@@ -2049,14 +2502,14 @@ async function loadPipeline() {
   $("#pipeBoard").innerHTML = cols.map(st => {
     const [label, cls] = STAGE_INFO[st] || [st, "t-neu"];
     const items = byStage[st] || [];
-    return `<div class="pipe-col">
+    return `<div class="pipe-col" data-col-stage="${st}">
       <div class="flex items-center justify-between gap-2 px-1">
         <div class="flex items-center gap-2">${tag(label, cls)}<span class="mono text-[12px] mut">${data.counts[st] ?? items.length}</span></div>
       </div>
       ${items.map(j => {
         const rem = j.next_reminder;
         const remBadge = rem ? `<span class="tag ${j.has_overdue ? "t-bad" : j.has_due_today ? "t-warn" : "t-neu"}" title="${esc(rem.title)}">${icon("bell", "i-xs")}${esc(rem.due_at.slice(0, 10))}</span>` : "";
-        return `<div class="pipe-card space-y-2" data-pid="${j.id}">
+        return `<div class="pipe-card space-y-2" data-pid="${j.id}" draggable="true">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <button class="row-title text-left hover:underline" data-pjd="${j.id}">${esc(j.title)}</button>
@@ -2073,11 +2526,47 @@ async function loadPipeline() {
             <button class="icon-btn" data-passist="${j.id}" title="Assist Apply">${icon("bot")}</button>
           </div>
         </div>`;
-      }).join("") || '<div class="faint text-[12px] py-4 text-center">No jobs in this stage</div>'}
+      }).join("") || '<div class="faint text-[12px] py-4 text-center">Drop jobs here or click Shortlist</div>'}
     </div>`;
   }).join("");
   $("#emptyPipe").classList.toggle("hidden", data.total > 0 || !state.pipeStage);
 }
+let dragJobId = null;
+$("#pipeBoard").addEventListener("dragstart", (e) => {
+  const card = e.target.closest(".pipe-card[data-pid]"); if (!card) return;
+  dragJobId = card.dataset.pid;
+  card.classList.add("dragging");
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setData("text/plain", dragJobId);
+});
+$("#pipeBoard").addEventListener("dragend", (e) => {
+  const card = e.target.closest(".pipe-card[data-pid]"); if (card) card.classList.remove("dragging");
+  $$(".pipe-col.drag-over").forEach(c => c.classList.remove("drag-over"));
+  dragJobId = null;
+});
+$("#pipeBoard").addEventListener("dragover", (e) => {
+  const col = e.target.closest(".pipe-col[data-col-stage]"); if (!col) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "move";
+  col.classList.add("drag-over");
+});
+$("#pipeBoard").addEventListener("dragleave", (e) => {
+  const col = e.target.closest(".pipe-col[data-col-stage]");
+  if (col && !col.contains(e.relatedTarget)) col.classList.remove("drag-over");
+});
+$("#pipeBoard").addEventListener("drop", async (e) => {
+  const col = e.target.closest(".pipe-col[data-col-stage]"); if (!col) return;
+  e.preventDefault();
+  col.classList.remove("drag-over");
+  const id = dragJobId || e.dataTransfer.getData("text/plain");
+  const stage = col.dataset.colStage;
+  if (!id || !stage) return;
+  try {
+    await api(`/api/jobs/${id}/pipeline`, jsonOpts("PATCH", { pipeline_stage: stage }));
+    toast(`Moved to ${(STAGE_INFO[stage] || [stage])[0]}`);
+    loadPipeline().catch(fail); loadMeta().catch(() => {});
+  } catch (err) { fail(err); }
+});
 $("#pipeBoard").addEventListener("change", async (e) => {
   const sel = e.target.closest("select[data-pstage]"); if (!sel) return;
   try {
@@ -2210,9 +2699,12 @@ function renderTailorBox(job, doc) {
       <div class="flex flex-wrap items-center gap-2 mt-2">
         <button id="tSave" class="btn btn-primary btn-sm">${icon("check")}Save Edits</button>
         <button id="tCopy" class="btn btn-ghost btn-sm">${icon("copy")}Copy</button>
-        <a href="/api/tailored/${doc.id}/download?format=pdf" class="btn btn-ghost btn-sm">${icon("download")}PDF</a>
+        <a href="/api/tailored/${doc.id}/download?format=pdf" class="btn btn-ghost btn-sm">${icon("download")}Cover PDF</a>
+        <a href="/api/tailored/${doc.id}/download?format=resume_pdf" class="btn btn-soft btn-sm">${icon("download")}Resume PDF</a>
         <a href="/api/tailored/${doc.id}/download?format=txt" class="btn btn-ghost btn-sm">${icon("file-text")}TXT</a>
+        <button id="tPrepBtn" class="btn btn-ghost btn-sm ml-auto">${icon("sparkles")}Interview Prep</button>
       </div>
+      <div id="tPrepOut" class="hidden mt-3 pt-3 bt space-y-2.5 text-[12.5px]"></div>
     </div>`;
   $("#tRegen").onclick = () => generateTailor(job, $("#tTone").value, !!($("#tUseAi") && $("#tUseAi").checked)).catch(fail);
   $("#tCopySum").onclick = () => copyText(`${doc.resume_summary || ""}\n\n${(doc.tailored_bullets || []).map(b => "- " + b).join("\n")}`);
@@ -2220,6 +2712,21 @@ function renderTailorBox(job, doc) {
   $("#tSave").onclick = async () => {
     try { await api(`/api/tailored/${doc.id}`, jsonOpts("PUT", { cover_letter: $("#tCover").value })); toast("Cover letter saved"); }
     catch (err) { fail(err); }
+  };
+  $("#tPrepBtn").onclick = async () => {
+    const out = $("#tPrepOut");
+    out.classList.remove("hidden");
+    out.innerHTML = `<div class="flex items-center gap-2">${icon("loader", "spin acc")}Building interview prep pack…</div>`;
+    try {
+      const p = await api(`/api/jobs/${job.id}/interview-prep`, jsonOpts("POST", { use_ai: !!($("#tUseAi") && $("#tUseAi").checked) }));
+      out.innerHTML = `
+        <div class="p-2.5 rounded-lg" style="border:1px solid var(--border);background:var(--surface)">
+          <div class="lbl">30-Second Pitch</div><div class="tx2">${esc(p.elevator_pitch)}</div></div>
+        <div><div class="lbl">Likely Technical Questions</div><ul class="list-disc pl-4 space-y-1 tx2">${(p.technical_questions || []).map(q => `<li>${esc(q)}</li>`).join("")}</ul></div>
+        <div><div class="lbl">Behavioral Prompts (STAR)</div><ul class="list-disc pl-4 space-y-1 tx2">${(p.behavioral_questions || []).map(q => `<li>${esc(q)}</li>`).join("")}</ul></div>
+        <div><div class="lbl">Smart Questions to Ask</div><ul class="list-disc pl-4 space-y-1 mut">${(p.questions_to_ask || []).map(q => `<li>${esc(q)}</li>`).join("")}</ul></div>
+        <div><div class="lbl">Prep Checklist</div><div class="flex flex-wrap gap-1.5">${(p.checklist || []).map(c => tag(c, "t-acc")).join("")}</div></div>`;
+    } catch (err) { fail(err); }
   };
 }
 
@@ -2298,6 +2805,7 @@ $("#schedList").addEventListener("click", async (e) => {
 
 // ------------------------------------------------------------------ analytics
 async function loadAnalytics() {
+  if (!state.config) { try { state.config = await api("/api/config"); } catch (e) {} }
   const d = await api(`/api/analytics?days=${$("#anDays").value}`);
   const s = d.summary;
   const kpiCards = [
@@ -2354,16 +2862,366 @@ async function loadAnalytics() {
     <div class="p-3 rounded-xl" style="border:1px solid var(--border);background:var(--surface-2)"><div class="mut">Hiring Posts</div><div class="mono font-bold text-[18px] tx mt-1">${ps.total}</div><div class="faint mt-0.5">${ps.with_email} email · ${ps.with_phone} phone · ${ps.contacted} contacted</div></div>
     <div class="p-3 rounded-xl" style="border:1px solid var(--border);background:var(--surface-2)"><div class="mut">Scrape Runs</div><div class="mono font-bold text-[18px] tx mt-1">${rs.total}</div><div class="faint mt-0.5">${rs.completed} completed · ${rs.total_saved} saved</div></div>
   </div>`;
+  state.analyticsData = d;
+  update4DTimeUI();
+  renderSkillGalaxy4D();
 }
 $("#anDays").onchange = () => loadAnalytics().catch(fail);
 $("#refreshAn").onclick = () => loadAnalytics().catch(fail);
 
-// ------------------------------------------------------------------ web application assistant
-async function startAssist(jobIds = null) {
+function update4DTimeUI() {
+  const daily = (state.analyticsData && state.analyticsData.daily_activity) || [];
+  if (!daily.length || state.galaxyT >= 0.99) {
+    $("#timeLabel4d").textContent = "t = Live";
+    return;
+  }
+  const idx = Math.min(daily.length - 1, Math.max(0, Math.floor(state.galaxyT * (daily.length - 1))));
+  const row = daily[idx];
+  $("#timeLabel4d").textContent = `t = ${row.date.slice(5)} (${row.scraped} jobs · ${row.applied} applied)`;
+}
+$("#timeScrub4d").oninput = () => {
+  state.galaxyT = +$("#timeScrub4d").value / 100;
+  update4DTimeUI();
+};
+let play4dTimer = null;
+$("#timePlay4d").onclick = () => {
+  state.galaxyPlaying = !state.galaxyPlaying;
+  $("#timePlay4d").querySelector("span").textContent = state.galaxyPlaying ? "Pause 4D Timeline" : "Play 4D Timeline";
+  clearInterval(play4dTimer);
+  if (state.galaxyPlaying) {
+    if (state.galaxyT >= 0.99) state.galaxyT = 0;
+    play4dTimer = setInterval(() => {
+      state.galaxyT = state.galaxyT + 0.025;
+      if (state.galaxyT >= 1) { state.galaxyT = 1; state.galaxyPlaying = false; clearInterval(play4dTimer); $("#timePlay4d").querySelector("span").textContent = "Play 4D Timeline"; }
+      $("#timeScrub4d").value = String(Math.round(state.galaxyT * 100));
+      update4DTimeUI();
+    }, 80);
+  }
+};
+
+// ------------------------------------------------------------------ 4D skill galaxy (analytics)
+let galaxyInit = false, galaxyRotX = 0.34, galaxyRotY = 0.45, galaxyZoom = 1, galaxySpin = true, galaxyNodes = [];
+let hoverScreen = null, hoveredNode = null;
+function buildGalaxyNodes() {
+  const skills = (state.config && state.config.skills) || [];
+  const demand = Object.fromEntries(((state.analyticsData && state.analyticsData.top_skills) || []).map(x => [x.skill.toLowerCase(), x.total]));
+  const items = [];
+  skills.slice(0, 18).forEach((s, i) => {
+    const nTotal = Math.min(18, skills.length);
+    const phi = Math.acos(1 - 2 * (i + 0.5) / Math.max(1, nTotal));
+    const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+    const rad = +s.weight === 3 ? 0.65 : +s.weight === 2 ? 1.05 : 1.38;
+    const cnt = demand[s.name.toLowerCase()] || 0;
+    items.push({
+      label: s.name,
+      tier: +s.weight === 3 ? "Core Skill" : +s.weight === 2 ? "Secondary" : "Tool",
+      cnt,
+      x: rad * Math.sin(phi) * Math.cos(theta),
+      y: rad * Math.cos(phi) * 0.68,
+      z: rad * Math.sin(phi) * Math.sin(theta),
+      w: +s.weight === 3 ? -0.42 : +s.weight === 2 ? 0.22 : 0.65,
+      color: +s.weight === 3 ? "#818CF8" : cnt > 0 ? "#10B981" : "#F59E0B",
+      r: Math.min(13, 6 + Math.sqrt(cnt) * 1.5),
+    });
+  });
+  ((state.analyticsData && state.analyticsData.top_skills) || []).slice(0, 12).forEach((sk, j) => {
+    if (items.some(x => x.label.toLowerCase() === sk.skill.toLowerCase())) return;
+    const a = (j / 12) * Math.PI * 2;
+    items.push({
+      label: sk.skill, tier: "Market Demand", cnt: sk.total || 0,
+      x: Math.cos(a) * 1.48, y: Math.sin(a * 2) * 0.36, z: Math.sin(a) * 1.48,
+      w: 0.72, color: "#22D3EE", r: Math.min(12, 5.5 + Math.sqrt(sk.total || 1) * 1.4),
+    });
+  });
+  galaxyNodes = items;
+}
+function renderSkillGalaxy4D() {
+  buildGalaxyNodes();
+  if (galaxyInit) return;
+  const c = $("#skillGalaxy3d"); if (!c) return;
+  const ctx = c.getContext("2d"); if (!ctx) return;
+  galaxyInit = true;
+  let dragging = false, lx = 0, ly = 0;
+  c.addEventListener("pointerdown", (e) => { dragging = true; lx = e.clientX; ly = e.clientY; });
+  window.addEventListener("pointerup", () => { dragging = false; });
+  window.addEventListener("pointermove", (e) => {
+    if (dragging) {
+      galaxyRotY += (e.clientX - lx) * 0.008;
+      galaxyRotX = Math.max(-1.35, Math.min(1.35, galaxyRotX + (e.clientY - ly) * 0.008));
+      lx = e.clientX; ly = e.clientY;
+    } else if (state.tab === "analytics") {
+      const r = c.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+        hoverScreen = { x: e.clientX - r.left, y: e.clientY - r.top };
+      } else hoverScreen = null;
+    }
+  });
+  c.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    galaxyZoom = Math.max(0.65, Math.min(2.1, galaxyZoom - e.deltaY * 0.001));
+  }, { passive: false });
+  if ($("#galaxyResetBtn")) $("#galaxyResetBtn").onclick = () => { galaxyRotX = 0.34; galaxyRotY = 0.45; galaxyZoom = 1; state.galaxyT = 1; $("#timeScrub4d").value = "100"; update4DTimeUI(); };
+  if ($("#galaxySpinBtn")) $("#galaxySpinBtn").onclick = () => { galaxySpin = !galaxySpin; $("#galaxySpinBtn").textContent = galaxySpin ? "Spin: On" : "Spin: Off"; };
+
+  let pulse = 0;
+  function projPt(x, y, z, cw, ch, cy, sy, cx, sx) {
+    let rx1 = x * cy - z * sy, rz1 = x * sy + z * cy;
+    let ry2 = y * sx + rz1 * cx, ry1 = y * cx - rz1 * sx;
+    const z3 = ry2;
+    const k = (Math.min(cw, ch) * 0.52 * galaxyZoom) / Math.max(0.55, z3 + 3.4);
+    return { x: cw * 0.5 + rx1 * k, y: ch * 0.5 + ry1 * k, z: z3, k };
+  }
+
+  function draw() {
+    if (state.tab === "analytics" && !document.hidden) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cw = c.clientWidth || 640, ch = c.clientHeight || 390;
+      if (c.width !== cw * dpr || c.height !== ch * dpr) { c.width = cw * dpr; c.height = ch * dpr; }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cw, ch);
+      pulse += 0.015;
+      if (!dragging && galaxySpin) galaxyRotY += 0.0032;
+      const tScale = 0.58 + 0.42 * state.galaxyT;
+      const cy = Math.cos(galaxyRotY), sy = Math.sin(galaxyRotY);
+      const cx = Math.cos(galaxyRotX), sx = Math.sin(galaxyRotX);
+      const wAng = state.galaxyT * Math.PI + pulse * 0.45;
+
+      // 3D Orbital rings for visual clarity
+      [[0.65, "rgba(129,140,248,0.28)"], [1.05, "rgba(16,185,129,0.22)"], [1.45, "rgba(34,211,238,0.18)"]].forEach(([rad, col]) => {
+        ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath();
+        for (let i = 0; i <= 56; i++) {
+          const a = (i / 56) * Math.PI * 2;
+          const p = projPt(Math.cos(a) * rad * tScale, 0, Math.sin(a) * rad * tScale, cw, ch, cy, sy, cx, sx);
+          if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+        }
+        ctx.stroke();
+      });
+
+      // Central 4D Spacetime Nucleus
+      const coreP = projPt(0, 0, 0, cw, ch, cy, sy, cx, sx);
+      const gCore = ctx.createRadialGradient(coreP.x, coreP.y, 2, coreP.x, coreP.y, 34);
+      gCore.addColorStop(0, "rgba(34,211,238,0.85)");
+      gCore.addColorStop(0.5, "rgba(99,102,241,0.35)");
+      gCore.addColorStop(1, "rgba(99,102,241,0)");
+      ctx.fillStyle = gCore; ctx.beginPath(); ctx.arc(coreP.x, coreP.y, 34, 0, Math.PI * 2); ctx.fill();
+
+      const pts = galaxyNodes.map(n => {
+        const nx = n.x * Math.cos(wAng * 0.25) - n.w * Math.sin(wAng * 0.25);
+        const nw = n.x * Math.sin(wAng * 0.25) + n.w * Math.cos(wAng * 0.25);
+        const wf = (1.75 / (2.45 - nw * 0.48)) * tScale;
+        const p = projPt(nx * wf, n.y * wf, n.z * wf, cw, ch, cy, sy, cx, sx);
+        return { ...n, px: p.x, py: p.y, pz: p.z, pr: Math.max(4, n.r * p.k * 0.009) };
+      }).sort((a, b) => a.pz - b.pz);
+
+      // Constellation filaments
+      for (let i = 0; i < pts.length; i++) {
+        for (let j = i + 1; j < pts.length; j++) {
+          const dist = Math.hypot(pts[i].px - pts[j].px, pts[i].py - pts[j].py);
+          if (dist < 130) {
+            ctx.globalAlpha = 0.24 * (1 - dist / 130);
+            ctx.strokeStyle = pts[i].color; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(pts[i].px, pts[i].py); ctx.lineTo(pts[j].px, pts[j].py); ctx.stroke();
+          }
+        }
+      }
+
+      // Detect nearest hovered node
+      hoveredNode = null;
+      if (hoverScreen) {
+        let bestD = 30;
+        for (let i = pts.length - 1; i >= 0; i--) {
+          const d = Math.hypot(pts[i].px - hoverScreen.x, pts[i].py - hoverScreen.y);
+          if (d < bestD) { bestD = d; hoveredNode = pts[i]; }
+        }
+      }
+      if ($("#galaxyHud")) {
+        $("#galaxyHud").textContent = hoveredNode
+          ? `${hoveredNode.label} · ${hoveredNode.tier}${hoveredNode.cnt ? ` · ${hoveredNode.cnt} jobs matched` : ""}`
+          : `${pts.length} skills mapped in 4D · Drag to orbit · Scroll to zoom`;
+      }
+
+      ctx.font = "600 12px Plus Jakarta Sans, sans-serif";
+      ctx.textBaseline = "middle";
+      for (const p of pts) {
+        const isHov = hoveredNode && hoveredNode.label === p.label;
+        ctx.globalAlpha = isHov ? 0.45 : 0.26;
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.px, p.py, p.pr * (isHov ? 2.6 : 2.0), 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.beginPath(); ctx.arc(p.px, p.py, p.pr * (isHov ? 1.25 : 1), 0, Math.PI * 2); ctx.fill();
+        if (isHov) {
+          ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 2; ctx.stroke();
+        }
+        // High-contrast label pill
+        const tw = ctx.measureText(p.label).width;
+        const pw = tw + 12, ph = 20;
+        const lx = p.px - pw / 2, ly = p.py - p.pr - 15 - ph / 2;
+        ctx.fillStyle = isHov ? "rgba(30,41,59,0.96)" : "rgba(9,13,31,0.82)";
+        ctx.strokeStyle = isHov ? "#FFFFFF" : p.color;
+        ctx.lineWidth = isHov ? 1.4 : 0.85;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(lx, ly, pw, ph, 6); else ctx.rect(lx, ly, pw, ph);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#F8FAFC";
+        ctx.textAlign = "center";
+        ctx.fillText(p.label, p.px, ly + ph / 2 + 0.5);
+      }
+      if (!pts.length) {
+        ctx.globalAlpha = 0.95; ctx.fillStyle = "#CBD5E1"; ctx.font = "600 14px Plus Jakarta Sans, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Upload a resume PDF under Setup & Resume or run Find Jobs to light up your 4D Skill Galaxy", cw / 2, ch / 2 + 48);
+      }
+      ctx.globalAlpha = 1;
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+// ------------------------------------------------------------------ live resume portfolio (view & edit)
+state.portfolio = null;
+state.portfolioEditing = false;
+function renderPortfolioView(p) {
+  const c = p.contact || {}, sk = p.skills || { core: [], secondary: [], tools: [] };
+  const totalSkills = (sk.core || []).length + (sk.secondary || []).length + (sk.tools || []).length;
+  const skillsHtml = [["core", "Core Expertise", "w3"], ["secondary", "Secondary Stack", "w2"], ["tools", "Tools & Ecosystem", "w1"]].map(([k, title, cls]) => {
+    const arr = sk[k] || [];
+    return arr.length ? `<div><div class="lbl">${esc(title)}</div><div class="flex flex-wrap gap-1.5">${arr.map(s => `<span class="chip plain ${cls}">${esc(s)}</span>`).join("")}</div></div>` : "";
+  }).filter(Boolean).join("");
+  $("#portfolioView").innerHTML = `
+    <div class="port-hero space-y-4">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="tag t-acc">${icon("sparkles", "i-xs")}Live Resume Showcase · ${esc(p.filename || "Profile")}</span>
+            ${p.edited ? '<span class="tag t-ok">Custom Edited</span>' : ""}
+          </div>
+          <h2 class="tx text-2xl sm:text-3xl font-extrabold tracking-tight mt-2">${esc(p.name)}</h2>
+          <div class="acc font-semibold text-[15px] mt-0.5">${esc(p.headline)}${c.location ? ` · ${esc(c.location)}` : ""}</div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+          <div class="card px-3 py-2"><div class="mono font-bold text-[18px] tx">${esc(p.experience_years ?? "0+")}</div><div class="faint text-[11px]">Years Exp</div></div>
+          <div class="card px-3 py-2"><div class="mono font-bold text-[18px] tx">${totalSkills}</div><div class="faint text-[11px]">Skills</div></div>
+          <div class="card px-3 py-2"><div class="mono font-bold text-[18px] tx">${(p.projects || []).length}</div><div class="faint text-[11px]">Projects</div></div>
+          <div class="card px-3 py-2"><div class="mono font-bold text-[18px] tx">${(p.target_roles || []).length}</div><div class="faint text-[11px]">Target Roles</div></div>
+        </div>
+      </div>
+      ${p.summary ? `<p class="tx2 text-[14px] leading-relaxed max-w-3xl">${esc(p.summary)}</p>` : ""}
+      <div class="flex flex-wrap gap-2">
+        ${c.email ? `<a href="mailto:${esc(c.email)}" class="btn btn-soft btn-sm">${icon("mail")}${esc(c.email)}</a>` : ""}
+        ${c.phone ? `<span class="chip plain w2">${icon("phone", "i-xs")}${esc(c.phone)}</span>` : ""}
+        ${c.linkedin ? `<a href="${esc(c.linkedin.startsWith("http") ? c.linkedin : "https://" + c.linkedin)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">${icon("external")}LinkedIn</a>` : ""}
+        ${c.github ? `<a href="${esc(c.github.startsWith("http") ? c.github : "https://" + c.github)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">${icon("external")}GitHub / Web</a>` : ""}
+        ${c.portfolio ? `<a href="${esc(c.portfolio.startsWith("http") ? c.portfolio : "https://" + c.portfolio)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">${icon("external")}Website</a>` : ""}
+      </div>
+    </div>
+    <div class="grid lg:grid-cols-2 gap-5">
+      <div class="card port-card p-5 space-y-3">
+        <div class="section-title"><span class="ico t-vio"><i data-icon="sparkles"></i></span>Skills &amp; Tech Matrix</div>
+        ${skillsHtml || '<div class="faint text-[13px]">Click Edit Portfolio or upload a resume PDF under Setup &amp; Resume.</div>'}
+      </div>
+      <div class="card port-card p-5 space-y-3">
+        <div class="section-title"><span class="ico t-ok"><i data-icon="briefcase"></i></span>Experience &amp; Highlights</div>
+        <div class="space-y-2.5">${(p.experience || []).map(x => `<div class="p-3 rounded-xl" style="border:1px solid var(--border);background:var(--surface-2)"><div class="tx2 text-[13px] leading-relaxed">${esc(x)}</div></div>`).join("") || '<div class="faint text-[13px]">No experience bullets yet. Click Edit Portfolio to add highlights.</div>'}</div>
+      </div>
+      <div class="card port-card p-5 space-y-3">
+        <div class="section-title"><span class="ico t-sky"><i data-icon="target"></i></span>Featured Projects</div>
+        <div class="space-y-2.5">${(p.projects || []).map(x => `<div class="p-3 rounded-xl" style="border:1px solid var(--border);background:var(--surface-2)"><div class="tx2 text-[13px] leading-relaxed">${esc(x)}</div></div>`).join("") || '<div class="faint text-[13px]">No projects listed yet. Click Edit Portfolio to add your featured projects.</div>'}</div>
+      </div>
+      <div class="card port-card p-5 space-y-3">
+        <div class="section-title"><span class="ico t-warn"><i data-icon="award"></i></span>Education &amp; Certifications</div>
+        <div class="space-y-2.5">${[...(p.education || []), ...(p.certifications || [])].map(x => `<div class="p-2.5 rounded-xl text-[13px] tx2" style="border:1px solid var(--border);background:var(--surface-2)">${esc(x)}</div>`).join("") || '<div class="faint text-[13px]">No education or certifications yet. Click Edit Portfolio to add them.</div>'}</div>
+      </div>
+    </div>`;
+  hydrateIcons($("#portfolioView"));
+}
+function setPortfolioEditMode(on) {
+  state.portfolioEditing = on;
+  $("#portfolioEditor").classList.toggle("hidden", !on);
+  $("#portfolioView").classList.toggle("hidden", on);
+  $("#portEditBtn").querySelector("span").textContent = on ? "Preview Portfolio" : "Edit Portfolio";
+  if (on && state.portfolio) {
+    const p = state.portfolio, c = p.contact || {}, sk = p.skills || {};
+    $("#peName").value = p.name || "";
+    $("#peHeadline").value = p.headline || "";
+    $("#peExp").value = p.experience_years ?? "";
+    $("#peLocation").value = c.location || "";
+    $("#peSummary").value = p.summary || "";
+    $("#peEmail").value = c.email || "";
+    $("#pePhone").value = c.phone || "";
+    $("#peLinkedin").value = c.linkedin || "";
+    $("#peGithub").value = c.github || "";
+    $("#peWeb").value = c.portfolio || "";
+    $("#peRoles").value = (p.target_roles || []).join(", ");
+    $("#peSkCore").value = (sk.core || []).join(", ");
+    $("#peSkSec").value = (sk.secondary || []).join(", ");
+    $("#peSkTools").value = (sk.tools || []).join(", ");
+    $("#peExperience").value = (p.experience || []).join("\n");
+    $("#peProjects").value = (p.projects || []).join("\n");
+    $("#peEducation").value = (p.education || []).join("\n");
+    $("#peCerts").value = (p.certifications || []).join("\n");
+  }
+}
+async function loadPortfolio() {
+  const p = await api("/api/portfolio");
+  state.portfolio = p;
+  renderPortfolioView(p);
+}
+const splitLines = (txt) => (txt || "").split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+$("#portEditBtn").onclick = () => setPortfolioEditMode(!state.portfolioEditing);
+$("#portCancelEditBtn").onclick = () => setPortfolioEditMode(false);
+$("#portSaveBtn").onclick = async () => {
   try {
-    const body = jobIds ? { job_ids: jobIds, auto_submit: false } : { limit: 10, auto_submit: false };
-    const res = await api("/api/apply/start", jsonOpts("POST", body));
+    const expRaw = $("#peExp").value.trim();
+    const payload = {
+      name: $("#peName").value.trim(),
+      headline: $("#peHeadline").value.trim(),
+      experience_years: expRaw === "" ? null : expRaw,
+      summary: $("#peSummary").value.trim(),
+      contact: {
+        email: $("#peEmail").value.trim(),
+        phone: $("#pePhone").value.trim(),
+        location: $("#peLocation").value.trim(),
+        linkedin: $("#peLinkedin").value.trim(),
+        github: $("#peGithub").value.trim(),
+        portfolio: $("#peWeb").value.trim(),
+      },
+      skills: {
+        core: csv($("#peSkCore").value),
+        secondary: csv($("#peSkSec").value),
+        tools: csv($("#peSkTools").value),
+      },
+      target_roles: csv($("#peRoles").value),
+      experience: splitLines($("#peExperience").value),
+      projects: splitLines($("#peProjects").value),
+      education: splitLines($("#peEducation").value),
+      certifications: splitLines($("#peCerts").value),
+    };
+    const updated = await api("/api/portfolio", jsonOpts("PUT", payload));
+    state.portfolio = updated;
+    renderPortfolioView(updated);
+    setPortfolioEditMode(false);
+    toast("Portfolio updated & saved");
+  } catch (err) { fail(err); }
+};
+$("#portResetBtn").onclick = async () => {
+  try {
+    const fresh = await api("/api/portfolio", { method: "DELETE" });
+    state.portfolio = fresh;
+    renderPortfolioView(fresh);
+    setPortfolioEditMode(false);
+    toast("Portfolio reset to active resume");
+  } catch (err) { fail(err); }
+};
+$("#portRefreshBtn").onclick = () => loadPortfolio().catch(fail);
+$("#portPrintBtn").onclick = () => window.print();
+
+// ------------------------------------------------------------------ web application assistant
+async function launchApply(payload) {
+  try {
+    const res = await api("/api/apply/start", jsonOpts("POST", payload));
     $("#applyLog").innerHTML = "";
+    $("#applyLaunchBox").classList.add("hidden");
     $("#applyModal").classList.remove("hidden");
     state.logKind = "apply";
     setRunning(true, "apply");
@@ -2371,6 +3229,18 @@ async function startAssist(jobIds = null) {
     toast(`Application Assistant started for ${res.count} job(s)`);
   } catch (err) { fail(err); }
 }
+async function startAssist(jobIds = null) {
+  if (jobIds && jobIds.length) return launchApply({ job_ids: jobIds, auto_submit: false });
+  $("#applyLaunchBox").classList.remove("hidden");
+  $("#applyModal").classList.remove("hidden");
+}
+$("#appLaunchBtn").onclick = () => {
+  const sources = $$(".appsrc:checked").map(x => x.value);
+  const min_score = Math.max(0, Math.min(100, +$("#appMinScore").value || 70));
+  const limit = Math.max(1, Math.min(25, +$("#appLimit").value || 5));
+  const auto_submit = $("#appAutoSubmit").checked;
+  launchApply({ sources: sources.length ? sources : null, min_score, limit, auto_submit });
+};
 $("#assistQueueBtn").onclick = () => startAssist(null);
 $("#pipeAssistBtn").onclick = () => startAssist(null);
 $("#applyCloseBtn").onclick = () => $("#applyModal").classList.add("hidden");
@@ -2435,7 +3305,8 @@ async function respondApply(payload) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
-  const COLORS = ["#6366F1", "#22D3EE", "#EC4899", "#10B981", "#F59E0B", "#A855F7"];
+  const DARK_COLS = ["#818CF8", "#22D3EE", "#F472B6", "#34D399", "#FBBF24", "#C084FC"];
+  const LIGHT_COLS = ["#4F46E5", "#0284C7", "#DB2777", "#059669", "#D97706", "#7C3AED"];
   const phi = (1 + Math.sqrt(5)) / 2;
   const rawVerts = [
     [-1, phi, 0], [1, phi, 0], [-1, -phi, 0], [1, -phi, 0],
@@ -2443,7 +3314,7 @@ async function respondApply(payload) {
     [phi, 0, -1], [phi, 0, 1], [-phi, 0, -1], [-phi, 0, 1],
   ].map(([x, y, z], i) => {
     const len = Math.hypot(x, y, z);
-    return { x: x / len, y: y / len, z: z / len, color: COLORS[i % COLORS.length], kind: "ico" };
+    return { x: x / len, y: y / len, z: z / len, ci: i };
   });
 
   const icoEdges = [];
@@ -2454,25 +3325,43 @@ async function respondApply(payload) {
     }
   }
 
-  // Orbiting 3D torus-ring nodes + depth particles
   const ringNodes = Array.from({ length: 28 }, (_, i) => {
     const a = (i / 28) * Math.PI * 2;
-    const wave = Math.sin(a * 3) * 0.28;
-    return {
-      x: Math.cos(a) * 1.42,
-      y: wave,
-      z: Math.sin(a) * 1.42,
-      color: COLORS[i % COLORS.length],
-      r: i % 4 === 0 ? 4.2 : 2.3,
-    };
+    return { x: Math.cos(a) * 1.42, y: Math.sin(a * 3) * 0.28, z: Math.sin(a) * 1.42, ci: i, r: i % 4 === 0 ? 4.2 : 2.3 };
   });
-
   const dust = Array.from({ length: 34 }, (_, i) => ({
-    x: (Math.sin(i * 19.3) * 2.4),
-    y: (Math.cos(i * 11.7) * 1.8),
-    z: (Math.sin(i * 7.1) * 2.2),
-    color: COLORS[i % COLORS.length],
-    r: 1.4 + (i % 3) * 0.7,
+    x: Math.sin(i * 19.3) * 2.4, y: Math.cos(i * 11.7) * 1.8, z: Math.sin(i * 7.1) * 2.2,
+    ci: i, r: 1.4 + (i % 3) * 0.7,
+  }));
+
+  // 4D Tesseract (16 vertices, 32 edges)
+  const hyperVerts = [];
+  for (let i = 0; i < 16; i++) {
+    hyperVerts.push({ x: i & 1 ? 0.85 : -0.85, y: i & 2 ? 0.85 : -0.85, z: i & 4 ? 0.85 : -0.85, w: i & 8 ? 0.85 : -0.85, ci: i });
+  }
+  const hyperEdges = [];
+  for (let i = 0; i < 16; i++) {
+    for (let b = 0; b < 4; b++) { const j = i ^ (1 << b); if (i < j) hyperEdges.push([i, j]); }
+  }
+
+  // Galaxy nodes
+  const galNodes = Array.from({ length: 56 }, (_, i) => ({
+    x: ((i * 73) % 100) / 100, y: ((i * 41) % 100) / 100, z: 0.4 + ((i * 17) % 10) * 0.1,
+    vx: Math.sin(i * 2.3) * 0.0005, vy: Math.cos(i * 3.1) * 0.0005, ci: i, r: 2.2 + (i % 4) * 1.1,
+  }));
+
+  // Warp stars
+  const warpStars = Array.from({ length: 140 }, (_, i) => ({
+    x: (Math.sin(i * 12.7) * 1.4), y: (Math.cos(i * 9.1) * 1.4), z: 0.1 + ((i * 7) % 100) / 25,
+    pz: 4, ci: i,
+  }));
+
+  // Matrix rain columns + Origami petals
+  const GLYPHS = "01★λ∑⌘{}<>∆∞≡";
+  let matrixDrops = [];
+  const petals = Array.from({ length: 42 }, (_, i) => ({
+    x: ((i * 37) % 100) / 100, y: ((i * 61) % 100) / 100,
+    s: 7 + (i % 5) * 4, sp: 0.0007 + (i % 4) * 0.00035, ph: i * 0.9, ci: i, kind: i % 2,
   }));
 
   let w = 0, h = 0, dpr = 1, mx = 0, my = 0, rx = 0.35, ry = 0.4, t = 0;
@@ -2481,6 +3370,8 @@ async function respondApply(payload) {
     w = window.innerWidth; h = window.innerHeight;
     canvas.width = w * dpr; canvas.height = h * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cols = Math.max(12, Math.floor(w / 26));
+    matrixDrops = Array.from({ length: cols }, (_, i) => ((i * 17) % Math.max(10, Math.floor(h / 22))));
   }
   resize();
   window.addEventListener("resize", resize);
@@ -2491,73 +3382,246 @@ async function respondApply(payload) {
 
   function rot(p, ax, ay, az) {
     let { x, y, z } = p;
-    const cy = Math.cos(ay), sy = Math.sin(ay);
-    [x, z] = [x * cy - z * sy, x * sy + z * cy];
-    const cx = Math.cos(ax), sx = Math.sin(ax);
-    [y, z] = [y * cx - z * sx, y * sx + z * cx];
-    const cz = Math.cos(az), sz = Math.sin(az);
-    [x, y] = [x * cz - y * sz, x * sz + y * cz];
+    const cy = Math.cos(ay), sy = Math.sin(ay); [x, z] = [x * cy - z * sy, x * sy + z * cy];
+    const cx = Math.cos(ax), sx = Math.sin(ax); [y, z] = [y * cx - z * sx, y * sx + z * cx];
+    const cz = Math.cos(az), sz = Math.sin(az); [x, y] = [x * cz - y * sz, x * sz + y * cz];
     return { x, y, z };
   }
-
   function project(p, scale, cx, cy) {
-    const fov = 4.2, z = p.z + fov;
-    const k = scale / Math.max(0.4, z);
+    const fov = 4.2, k = scale / Math.max(0.4, p.z + fov);
     return { x: cx + p.x * k, y: cy + p.y * k, z: p.z, s: k };
   }
+
+  function drawTesseract(cols, dark) {
+    const scale = Math.min(w, h) * 0.95, cx = w * 0.78, cy = h * 0.34;
+    const projIco = rawVerts.map(v => ({ ...project(rot(v, rx, ry, t * 0.25), scale, cx, cy), color: cols[v.ci % cols.length] }));
+    ctx.lineWidth = dark ? 1.35 : 1.25;
+    for (const [a, b] of icoEdges) {
+      const p1 = projIco[a], p2 = projIco[b];
+      const grad = ctx.createLinearGradient(p1.x, p1.y, p2.x, p2.y);
+      grad.addColorStop(0, p1.color); grad.addColorStop(1, p2.color);
+      ctx.globalAlpha = dark ? 0.36 : 0.28; ctx.strokeStyle = grad;
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    }
+    const projRing = ringNodes.map(n => ({ ...project(rot(n, -rx * 0.8 + 0.45, -t * 1.15, 0.35), scale, cx, cy), color: cols[n.ci % cols.length], r: n.r }));
+    ctx.lineWidth = 1.15;
+    for (let i = 0; i < projRing.length; i++) {
+      const p1 = projRing[i], p2 = projRing[(i + 1) % projRing.length];
+      ctx.globalAlpha = dark ? 0.32 : 0.24; ctx.strokeStyle = p1.color;
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    }
+    const hx = w * 0.16, hy = h * 0.72, hScale = Math.min(w, h) * 0.58;
+    const cosW = Math.cos(t * 0.75), sinW = Math.sin(t * 0.75), cosY4 = Math.cos(t * 0.48), sinY4 = Math.sin(t * 0.48);
+    const projHyper = hyperVerts.map(v => {
+      let x = v.x * cosW - v.w * sinW, ww = v.x * sinW + v.w * cosW;
+      let y = v.y * cosY4 - ww * sinY4; ww = v.y * sinY4 + ww * cosY4;
+      const proj4 = 2.0 / (2.75 - ww);
+      return { ...project(rot({ x: x * proj4, y: y * proj4, z: v.z * proj4 }, rx * 0.7, -t * 0.5, t * 0.2), hScale, hx, hy), color: cols[v.ci % cols.length], r: 3.1 };
+    });
+    for (const [a, b] of hyperEdges) {
+      const p1 = projHyper[a], p2 = projHyper[b];
+      const grad = ctx.createLinearGradient(p1.x, p1.y, p2.x, p2.y);
+      grad.addColorStop(0, p1.color); grad.addColorStop(1, p2.color);
+      ctx.globalAlpha = dark ? 0.38 : 0.28; ctx.strokeStyle = grad;
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    }
+    const nodes = [
+      ...projIco.map(p => ({ ...p, r: 4.5 })), ...projRing, ...projHyper,
+      ...dust.map(d => ({ ...project(rot(d, rx * 0.4, ry * 0.45 + t * 0.3, 0), scale * 1.3, w * 0.5, h * 0.5), color: cols[d.ci % cols.length], r: d.r })),
+    ].sort((a, b) => a.z - b.z);
+    for (const n of nodes) {
+      const rad = Math.max(1.2, n.r * (n.s / (scale / 4.2)));
+      ctx.globalAlpha = dark ? 0.85 : 0.68; ctx.fillStyle = n.color;
+      ctx.beginPath(); ctx.arc(n.x, n.y, rad, 0, Math.PI * 2); ctx.fill();
+      if (rad > 2.8) { ctx.globalAlpha = dark ? 0.22 : 0.16; ctx.beginPath(); ctx.arc(n.x, n.y, rad * 2.6, 0, Math.PI * 2); ctx.fill(); }
+    }
+  }
+
+  function drawDna(cols, dark) {
+    const steps = 38, span = Math.min(w, h) * 0.88, cx = w * 0.56 + mx * 70, cy = h * 0.5 + my * 40;
+    const ptsA = [], ptsB = [];
+    for (let i = 0; i < steps; i++) {
+      const frac = i / (steps - 1) - 0.5;
+      const ang = frac * 7.2 + t * 1.7;
+      const bx = frac * span * 0.95;
+      const p1 = rot({ x: bx * 0.0022, y: Math.sin(ang) * 0.42, z: Math.cos(ang) * 0.42 }, rx * 0.45, ry * 0.25, -0.32);
+      const p2 = rot({ x: bx * 0.0022, y: Math.sin(ang + Math.PI) * 0.42, z: Math.cos(ang + Math.PI) * 0.42 }, rx * 0.45, ry * 0.25, -0.32);
+      ptsA.push({ ...project(p1, span, cx, cy), c: cols[i % cols.length] });
+      ptsB.push({ ...project(p2, span, cx, cy), c: cols[(i + 2) % cols.length] });
+    }
+    ctx.lineWidth = dark ? 1.8 : 1.5;
+    for (let i = 0; i < steps; i++) {
+      const a = ptsA[i], b = ptsB[i];
+      ctx.globalAlpha = dark ? 0.34 : 0.26;
+      const g = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+      g.addColorStop(0, a.c); g.addColorStop(1, b.c);
+      ctx.strokeStyle = g; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      if (i > 0) {
+        ctx.globalAlpha = dark ? 0.55 : 0.42;
+        ctx.strokeStyle = a.c; ctx.beginPath(); ctx.moveTo(ptsA[i - 1].x, ptsA[i - 1].y); ctx.lineTo(a.x, a.y); ctx.stroke();
+        ctx.strokeStyle = b.c; ctx.beginPath(); ctx.moveTo(ptsB[i - 1].x, ptsB[i - 1].y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+    }
+    for (const p of [...ptsA, ...ptsB]) {
+      const r = Math.max(2, p.s * 0.0085);
+      ctx.globalAlpha = dark ? 0.9 : 0.72; ctx.fillStyle = p.c;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = dark ? 0.22 : 0.16;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  function drawGalaxy(cols, dark) {
+    const sp = animSpeed * (state.running ? 2 : 1);
+    const screenPts = galNodes.map(n => {
+      n.x = (n.x + n.vx * sp + 1) % 1; n.y = (n.y + n.vy * sp + 1) % 1;
+      const px = (n.x + mx * 0.04 * n.z) * w, py = (n.y + my * 0.04 * n.z) * h;
+      return { x: px, y: py, r: n.r, c: cols[n.ci % cols.length] };
+    });
+    ctx.lineWidth = 1.15;
+    for (let i = 0; i < screenPts.length; i++) {
+      for (let j = i + 1; j < screenPts.length; j++) {
+        const d = Math.hypot(screenPts[i].x - screenPts[j].x, screenPts[i].y - screenPts[j].y);
+        if (d < 165) {
+          ctx.globalAlpha = (1 - d / 165) * (dark ? 0.36 : 0.26);
+          ctx.strokeStyle = screenPts[i].c;
+          ctx.beginPath(); ctx.moveTo(screenPts[i].x, screenPts[i].y); ctx.lineTo(screenPts[j].x, screenPts[j].y); ctx.stroke();
+        }
+      }
+    }
+    for (const p of screenPts) {
+      ctx.globalAlpha = dark ? 0.85 : 0.65; ctx.fillStyle = p.c;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = dark ? 0.2 : 0.14;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 2.8, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  function drawWaves(cols, dark) {
+    const ribbons = 7;
+    for (let r = 0; r < ribbons; r++) {
+      const baseY = h * (0.22 + r * 0.11);
+      const grad = ctx.createLinearGradient(0, baseY, w, baseY);
+      grad.addColorStop(0, cols[r % cols.length]);
+      grad.addColorStop(0.5, cols[(r + 2) % cols.length]);
+      grad.addColorStop(1, cols[(r + 4) % cols.length]);
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = dark ? 2.1 : 1.8;
+      ctx.globalAlpha = dark ? 0.38 : 0.32;
+      ctx.beginPath();
+      for (let x = 0; x <= w; x += 18) {
+        const y = baseY + Math.sin(x * 0.0045 + t * 1.4 + r * 0.7) * (36 + r * 6)
+          + Math.cos(x * 0.009 - t * 0.9 + my * 3) * 18 + mx * 24;
+        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  }
+
+  function drawWarp(cols, dark) {
+    const cx = w * 0.5 + mx * 110, cy = h * 0.5 + my * 80;
+    const sp = 0.038 * animSpeed * (state.running ? 2 : 1);
+    for (const s of warpStars) {
+      s.pz = s.z; s.z -= sp;
+      if (s.z <= 0.15) { s.z = 4.1; s.pz = 4.1; }
+      const x1 = cx + (s.x / s.z) * w * 0.45, y1 = cy + (s.y / s.z) * h * 0.45;
+      const x2 = cx + (s.x / s.pz) * w * 0.45, y2 = cy + (s.y / s.pz) * h * 0.45;
+      ctx.strokeStyle = cols[s.ci % cols.length];
+      ctx.lineWidth = Math.max(1, (1 - s.z / 4.2) * 3.2);
+      ctx.globalAlpha = Math.min(0.85, (1 - s.z / 4.2) * (dark ? 0.9 : 0.65));
+      ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x1, y1); ctx.stroke();
+    }
+  }
+
+  let mTick = 0;
+  function drawMatrix(cols, dark) {
+    ctx.font = "600 15px JetBrains Mono, monospace";
+    mTick += animSpeed * (state.running ? 0.6 : 0.3);
+    const step = mTick >= 1; if (step) mTick = 0;
+    for (let i = 0; i < matrixDrops.length; i++) {
+      const y = matrixDrops[i] * 22, x = i * 26 + 8;
+      const c = cols[i % cols.length];
+      for (let k = 0; k < 5; k++) {
+        const gy = y - k * 22;
+        if (gy < 0 || gy > h) continue;
+        ctx.globalAlpha = (k === 0 ? 0.85 : 0.55 - k * 0.11) * (dark ? 0.85 : 0.62);
+        ctx.fillStyle = k === 0 && dark ? "#FFFFFF" : c;
+        const ch = GLYPHS[(Math.floor(t * 8) + i + k) % GLYPHS.length];
+        ctx.fillText(ch, x, gy);
+      }
+      if (step) {
+        matrixDrops[i] += 1;
+        if (matrixDrops[i] * 22 > h + 90 && Math.sin(t * 13 + i) > 0.3) matrixDrops[i] = -2;
+      }
+    }
+  }
+
+  function drawAtom(cols, dark) {
+    const cx = w * 0.62, cy = h * 0.45, scale = Math.min(w, h) * 0.72;
+    const tilts = [[0.5, 0.2, 0], [-0.5, 0.4, 1.05], [0.15, -0.6, 2.1]];
+    tilts.forEach(([tx, ty, tz], ri) => {
+      const ring = [];
+      for (let i = 0; i <= 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        const p = rot({ x: Math.cos(a) * 1.35, y: Math.sin(a) * 0.55, z: Math.sin(a) * 0.35 },
+          tx + rx * 0.5, ty + t * 0.35, tz + t * 0.22 * (ri % 2 ? 1 : -1));
+        ring.push(project(p, scale, cx, cy));
+      }
+      ctx.strokeStyle = cols[ri % cols.length]; ctx.lineWidth = dark ? 1.8 : 1.5;
+      ctx.globalAlpha = dark ? 0.42 : 0.32;
+      ctx.beginPath(); ring.forEach((p, idx) => idx ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+      const ea = t * (2.1 + ri * 0.55) + ri * 2;
+      const ep = project(rot({ x: Math.cos(ea) * 1.35, y: Math.sin(ea) * 0.55, z: Math.sin(ea) * 0.35 },
+        tx + rx * 0.5, ty + t * 0.35, tz + t * 0.22 * (ri % 2 ? 1 : -1)), scale, cx, cy);
+      ctx.fillStyle = cols[ri % cols.length];
+      ctx.globalAlpha = dark ? 0.92 : 0.78; ctx.beginPath(); ctx.arc(ep.x, ep.y, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = dark ? 0.24 : 0.16; ctx.beginPath(); ctx.arc(ep.x, ep.y, 16, 0, Math.PI * 2); ctx.fill();
+    });
+    const pulse = 12 + Math.sin(t * 3) * 3;
+    ctx.fillStyle = cols[3]; ctx.globalAlpha = dark ? 0.85 : 0.72;
+    ctx.beginPath(); ctx.arc(cx, cy, pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = dark ? 0.2 : 0.15; ctx.beginPath(); ctx.arc(cx, cy, pulse * 2.5, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawPetals(cols, dark) {
+    const sp = animSpeed * (state.running ? 2 : 1);
+    for (const p of petals) {
+      p.y = (p.y - p.sp * sp + 1) % 1;
+      const px = ((p.x * w) + Math.sin(t * 1.2 + p.ph) * 28 + mx * 45 + w) % w;
+      const py = p.y * (h + 40) - 20;
+      const c = cols[p.ci % cols.length];
+      ctx.save(); ctx.translate(px, py); ctx.rotate(t * 0.8 + p.ph);
+      ctx.fillStyle = c; ctx.strokeStyle = c; ctx.lineWidth = 1.3;
+      if (p.kind === 0) {
+        ctx.globalAlpha = dark ? 0.22 : 0.18;
+        ctx.beginPath(); ctx.arc(0, 0, p.s * 1.4, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = dark ? 0.55 : 0.45; ctx.stroke();
+      } else {
+        ctx.globalAlpha = dark ? 0.34 : 0.28;
+        ctx.beginPath(); ctx.moveTo(0, -p.s); ctx.lineTo(p.s * 0.7, 0); ctx.lineTo(0, p.s); ctx.lineTo(-p.s * 0.7, 0); ctx.closePath();
+        ctx.fill(); ctx.globalAlpha = dark ? 0.7 : 0.52; ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  const RENDERERS = {
+    tesseract: drawTesseract, dna: drawDna, galaxy: drawGalaxy, waves: drawWaves,
+    warp: drawWarp, matrix: drawMatrix, atom: drawAtom, petals: drawPetals,
+  };
 
   const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   function frame() {
     if (!document.hidden) {
       ctx.clearRect(0, 0, w, h);
       const dark = document.documentElement.classList.contains("dark");
-      const speed = state.running ? 0.014 : 0.0045;
+      const animId = activeBgAnim();
+      const speed = (state.running ? 0.014 : 0.0045) * animSpeed;
       t += reduced ? 0 : speed;
       rx += ((my * 0.65 + 0.35) - rx) * 0.04;
       ry += ((mx * 0.85 + t) - ry) * 0.04;
-
-      const scale = Math.min(w, h) * 0.95;
-      const cx = w * 0.78, cy = h * 0.34;
-      const projIco = rawVerts.map(v => ({ ...project(rot(v, rx, ry, t * 0.25), scale, cx, cy), color: v.color }));
-
-      ctx.lineWidth = dark ? 1.35 : 1.15;
-      for (const [a, b] of icoEdges) {
-        const p1 = projIco[a], p2 = projIco[b];
-        const alpha = dark ? 0.34 : 0.22;
-        const grad = ctx.createLinearGradient(p1.x, p1.y, p2.x, p2.y);
-        grad.addColorStop(0, p1.color);
-        grad.addColorStop(1, p2.color);
-        ctx.globalAlpha = alpha;
-        ctx.strokeStyle = grad;
-        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
-      }
-
-      // Draw torus ring
-      const projRing = ringNodes.map(n => ({ ...project(rot(n, -rx * 0.8 + 0.45, -t * 1.15, 0.35), scale, cx, cy), color: n.color, r: n.r }));
-      ctx.lineWidth = 1.1;
-      for (let i = 0; i < projRing.length; i++) {
-        const p1 = projRing[i], p2 = projRing[(i + 1) % projRing.length];
-        ctx.globalAlpha = dark ? 0.30 : 0.18;
-        ctx.strokeStyle = p1.color;
-        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
-      }
-
-      const allNodes = [
-        ...projIco.map(p => ({ ...p, r: 4.5 })),
-        ...projRing,
-        ...dust.map(d => ({ ...project(rot(d, rx * 0.4, ry * 0.45 + t * 0.3, 0), scale * 1.3, w * 0.5, h * 0.5), color: d.color, r: d.r })),
-      ].sort((a, b) => a.z - b.z);
-
-      for (const n of allNodes) {
-        const rad = Math.max(1.2, n.r * (n.s / (scale / 4.2)));
-        ctx.globalAlpha = dark ? 0.85 : 0.58;
-        ctx.fillStyle = n.color;
-        ctx.beginPath(); ctx.arc(n.x, n.y, rad, 0, Math.PI * 2); ctx.fill();
-        if (rad > 2.8) {
-          ctx.globalAlpha = dark ? 0.22 : 0.14;
-          ctx.beginPath(); ctx.arc(n.x, n.y, rad * 2.7, 0, Math.PI * 2); ctx.fill();
-        }
-      }
+      const fn = RENDERERS[animId];
+      if (fn) fn(dark ? DARK_COLS : LIGHT_COLS, dark);
       ctx.globalAlpha = 1;
     }
     if (!reduced) requestAnimationFrame(frame);
@@ -2611,7 +3675,9 @@ async function applySearchDefaults() {
       else if (st.kind !== "apply") $(st.kind === "posts" ? "#pProgressBox" : "#progressBox").classList.remove("hidden");
     }
     syncSchedForm();
+    applyAnimPrefs();
     updateSignIn(st);
+    loadBrowserStatus().catch(() => {});
     connectEvents();
   } catch (err) { fail(err); }
 })();

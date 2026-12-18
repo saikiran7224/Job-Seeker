@@ -4,6 +4,7 @@ import json
 import os
 import re
 from datetime import datetime
+from urllib.parse import quote
 
 import httpx
 
@@ -333,3 +334,225 @@ def export_tailored_pdf(doc):
         text = doc.get("resume_summary") or doc.get("title") or "Cover Letter"
     page.insert_textbox(rect, text, fontsize=10.5, fontname="helv", lineheight=1.45, color=(0.1, 0.12, 0.16))
     return pdf.tobytes()
+
+
+def export_tailored_resume_pdf(doc, resume=None, candidate=None):
+    """Render a clean 1-page Tailored Resume PDF using PyMuPDF (`fitz`)."""
+    import fitz
+
+    candidate = candidate or {}
+    contact = {**((resume or {}).get("contact") or {}), **{k: v for k, v in candidate.items() if v and not str(v).startswith("TODO")}}
+    name = contact.get("full_name") or contact.get("name") or "Resume"
+    contact_line = " | ".join(
+        p for p in (
+            contact.get("email"), contact.get("phone"),
+            contact.get("location") or contact.get("city"),
+            contact.get("linkedin_url") or contact.get("linkedin"),
+            contact.get("github_url") or contact.get("github"),
+        ) if p and not str(p).upper().startswith("TODO")
+    )
+    matched = ", ".join(doc.get("matched_skills") or [])
+    extra_skills = ", ".join(
+        s["name"] for s in ((resume or {}).get("skills") or [])
+        if s.get("name") and s["name"] not in (doc.get("matched_skills") or [])
+    )
+    bullets = "\n".join(f"• {b}" for b in (doc.get("tailored_bullets") or []))
+    sections = [
+        name.upper(),
+        contact_line,
+        "",
+        f"TARGET ROLE: {doc.get('title') or ''}",
+        "",
+        "PROFESSIONAL SUMMARY",
+        doc.get("resume_summary") or "",
+        "",
+        "KEY ALIGNED SKILLS",
+        ", ".join(p for p in (matched, extra_skills) if p) or "See resume details",
+        "",
+        "RELEVANT HIGHLIGHTS & IMPACT",
+        bullets or "• Delivered production software aligned with team goals.",
+    ]
+    raw_lines = [ln.strip() for ln in ((resume or {}).get("raw_text") or "").splitlines() if ln.strip()]
+    exp_excerpt = [ln for ln in raw_lines if len(ln) > 15][:12]
+    if exp_excerpt:
+        sections.extend(["", "EXPERIENCE & BACKGROUND EXCERPT", *exp_excerpt])
+
+    pdf = fitz.open()
+    page = pdf.new_page(width=595, height=842)
+    rect = fitz.Rect(46, 42, 549, 800)
+    page.insert_textbox(rect, "\n".join(sections).strip(), fontsize=10, fontname="helv",
+                        lineheight=1.35, color=(0.08, 0.1, 0.15))
+    return pdf.tobytes()
+
+
+def generate_interview_prep(engine, job_id, use_ai=False):
+    """Generate role-specific technical questions, STAR behavioral prompts, and prep checklist."""
+    job = storage.get_job(engine, job_id)
+    if not job:
+        return None
+    resume = storage.active_resume(engine)
+    skills = storage.get_config(engine, "skills", []) or []
+    analysis = analyze_job_resume(job, resume, skills)
+    title = (job.get("title") or "this role").strip()
+    company = (job.get("company") or "the company").strip()
+
+    tech_qs = []
+    for sk in analysis["matched_skills"][:4]:
+        tech_qs.append(
+            f"Explain a production system or feature you built with {sk}: architecture choices, trade-offs, and performance."
+        )
+    for sk in analysis["missing_skills"][:3]:
+        tech_qs.append(
+            f"[Gap prep — {sk}] Be ready to explain fundamentals of {sk} and how your closest experience transfers to it."
+        )
+    if not tech_qs:
+        tech_qs.append(f"Walk through the end-to-end architecture of a recent {title} project you led or shipped.")
+
+    behavioral_qs = [
+        f"Why {company}, and why this {title} role right now?",
+        "Tell me about a time you debugged a tricky production issue or bottleneck under time pressure (STAR).",
+        "Describe a disagreement with a teammate or stakeholder on a technical/product decision and how you resolved it.",
+        "Share an achievement where you measurably improved reliability, latency, or team velocity.",
+    ]
+    checklist = [
+        f"Review core matched topics: {', '.join(analysis['matched_skills'][:6]) or title}.",
+        f"Prepare 2 concise stories with metrics (%, latency, scale) matching {company}'s JD.",
+        *(
+            [f"Brush up basics on missing JD skills: {', '.join(analysis['missing_skills'][:4])}."]
+            if analysis["missing_skills"] else []
+        ),
+        "Prepare 2-3 thoughtful questions for the interviewer about team roadmap, code review/testing, and success in the first 90 days.",
+    ]
+    elevator_pitch = (
+        f"I'm a {title} specialist focused on {', '.join(analysis['matched_skills'][:4]) or 'scalable software'}. "
+        f"I've delivered production systems with strong reliability and measurable impact, and I'm excited to bring that to {company}."
+    )
+    questions_to_ask = [
+        f"What does success look like in the first 90 days for this {title} role at {company}?",
+        "How does the engineering team balance new feature velocity with reliability and code quality?",
+        "What are the biggest technical challenges the team expects to tackle this quarter?",
+    ]
+    prep = {
+        "job_id": job_id,
+        "title": title,
+        "company": company,
+        "elevator_pitch": elevator_pitch,
+        "matched_skills": analysis["matched_skills"],
+        "missing_skills": analysis["missing_skills"],
+        "technical_questions": tech_qs,
+        "behavioral_questions": behavioral_qs,
+        "questions_to_ask": questions_to_ask,
+        "checklist": checklist,
+        "ai_used": False,
+        "ai_note": None,
+    }
+    if use_ai and os.environ.get("GEMINI_API_KEY"):
+        try:
+            prompt = (
+                "Return strict JSON with keys technical_questions (array of 5 strings), "
+                "behavioral_questions (array of 4 strings), checklist (array of 4 strings) for:\n"
+                f"Role: {title} at {company}\nJD:\n{(job.get('description') or '')[:3000]}"
+            )
+            resp = httpx.post(
+                _GEMINI_URL,
+                params={"key": os.environ["GEMINI_API_KEY"]},
+                json={"contents": [{"parts": [{"text": prompt}]}],
+                      "generationConfig": {"responseMimeType": "application/json"}},
+                timeout=25.0,
+            )
+            resp.raise_for_status()
+            data = json.loads(resp.json()["candidates"][0]["content"]["parts"][0]["text"])
+            prep["technical_questions"] = data.get("technical_questions") or prep["technical_questions"]
+            prep["behavioral_questions"] = data.get("behavioral_questions") or prep["behavioral_questions"]
+            prep["checklist"] = data.get("checklist") or prep["checklist"]
+            prep["ai_used"] = True
+            prep["ai_note"] = "Enhanced with Gemini."
+        except Exception as exc:  # noqa: BLE001
+            prep["ai_note"] = f"Gemini interview prep failed ({exc}); used offline pack."
+    return prep
+
+
+def generate_post_outreach(engine, post_id, tone="professional", use_ai=False):
+    """Draft a tailored cold email & short DM for a LinkedIn Hiring Post."""
+    post = storage.get_post(engine, post_id)
+    if not post:
+        return None
+    resume = storage.active_resume(engine)
+    candidate = storage.get_config(engine, "candidate", {}) or {}
+    contact = {**((resume or {}).get("contact") or {}), **{k: v for k, v in candidate.items() if v and not str(v).startswith("TODO")}}
+    name = contact.get("full_name") or contact.get("name") or "Applicant"
+    author = (post.get("author_name") or "Hiring Team").split()[0]
+    role = (post.get("detected_role") or "the open role").strip()
+    skills = [s.strip() for s in (post.get("matched_skills") or "").split(",") if s.strip()][:5]
+    if not skills and resume:
+        skills = [s["name"] for s in resume.get("skills", [])[:4]]
+    skills_txt = ", ".join(skills) or "software engineering"
+    exp = (resume or {}).get("experience_years")
+    exp_txt = f" ({exp:g}+ yrs experience)" if isinstance(exp, (int, float)) and exp > 0 else ""
+
+    subject = f"Application for {role} — {name}"
+    links = " | ".join(
+        p for p in (
+            contact.get("phone"),
+            contact.get("linkedin_url") or contact.get("linkedin"),
+            contact.get("github_url") or contact.get("github"),
+        ) if p and not str(p).upper().startswith("TODO")
+    )
+    if tone == "concise":
+        email_body = (
+            f"Hi {author},\n\n"
+            f"I saw your LinkedIn post hiring for {role}. With background{exp_txt} in {skills_txt}, "
+            f"I'd love to share my resume for consideration.\n\n"
+            + (f"Links: {links}\n\n" if links else "")
+            + f"Thanks,\n{name}"
+        )
+    else:
+        email_body = (
+            f"Hi {author},\n\n"
+            f"I came across your LinkedIn post about the {role} opening and wanted to reach out directly. "
+            f"I have hands-on experience{exp_txt} in {skills_txt} and believe my background aligns closely with what your team is looking for.\n\n"
+            f"I've attached my resume for your review and would welcome a brief conversation.\n\n"
+            + (f"Contact & Links: {links}\n\n" if links else "")
+            + f"Best regards,\n{name}"
+        )
+    dm_message = (
+        f"Hi {author}, saw your post hiring for {role}! I have experience{exp_txt} with {skills_txt} "
+        f"and would love to apply or share my resume. Thanks! — {name}"
+    )
+    if use_ai and os.environ.get("GEMINI_API_KEY"):
+        try:
+            prompt = (
+                "Return strict JSON with keys subject, email_body, dm_message (short <300 chars) for a cold outreach "
+                f"to {post.get('author_name')} about role '{role}'. Candidate: {name}, skills: {skills_txt}.\n"
+                f"Post text:\n{(post.get('post_text') or '')[:2000]}"
+            )
+            resp = httpx.post(
+                _GEMINI_URL,
+                params={"key": os.environ["GEMINI_API_KEY"]},
+                json={"contents": [{"parts": [{"text": prompt}]}],
+                      "generationConfig": {"responseMimeType": "application/json"}},
+                timeout=20.0,
+            )
+            resp.raise_for_status()
+            data = json.loads(resp.json()["candidates"][0]["content"]["parts"][0]["text"])
+            subject = data.get("subject") or subject
+            email_body = data.get("email_body") or email_body
+            dm_message = data.get("dm_message") or dm_message
+        except Exception:  # noqa: BLE001
+            pass
+
+    primary_email = (post.get("primary_email") or "").strip()
+    mailto_url = (
+        f"mailto:{primary_email}?subject={quote(subject)}&body={quote(email_body)}"
+        if primary_email else ""
+    )
+    return {
+        "post_id": post_id,
+        "role": role,
+        "primary_email": primary_email,
+        "primary_phone": post.get("primary_phone") or "",
+        "subject": subject,
+        "email_body": email_body,
+        "dm_message": dm_message,
+        "mailto_url": mailto_url,
+    }

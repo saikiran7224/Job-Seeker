@@ -507,6 +507,63 @@ async def apply_ats_form(page, job, profile, settings):
     return await submit_or_confirm(page, submit, settings, job=job)
 
 
+async def apply_unstop(page, job, profile, settings):
+    """Unstop: click Apply, fill drawer/modal fields + resume if shown, and submit/confirm."""
+    bridge = settings.get("bridge")
+    if not job.get("job_url"):
+        return "SKIPPED", "No job URL"
+    await page.goto(job["job_url"], wait_until="domcontentloaded")
+    await page.wait_for_timeout(3000)
+    await check_access(page, "Unstop")
+
+    applied_btn = page.get_by_role("button", name=re.compile(r"^\s*applied\s*$", re.IGNORECASE))
+    if await applied_btn.count():
+        return "APPLIED", "Already applied on Unstop"
+
+    apply_btn = page.locator("button, a").filter(
+        has_text=re.compile(r"^\s*(?:apply(?:\s+now)?|quick\s*apply)\s*$", re.IGNORECASE)
+    )
+    if await apply_btn.count() == 0:
+        apply_btn = page.get_by_role("button", name=re.compile(r"\b(?:apply(?:\s+now)?|quick\s*apply)\b", re.IGNORECASE))
+    if await apply_btn.count() == 0:
+        return "SKIPPED", "No Apply button found on Unstop"
+
+    await apply_btn.first.click()
+    await page.wait_for_timeout(3000)
+
+    if "/auth/login" in page.url.lower() or "/login" in page.url.lower():
+        await _pause(bridge, "Sign in to Unstop in the browser window, then click Continue.", job=job)
+        await page.goto(job["job_url"], wait_until="domcontentloaded")
+        await page.wait_for_timeout(3000)
+        if await apply_btn.count():
+            await apply_btn.first.click()
+            await page.wait_for_timeout(3000)
+
+    if "unstop.com" not in page.url.lower():
+        unanswered = await fill_form(page, profile, settings["resume_path"], bridge=bridge, job=job)
+        if unanswered:
+            await resolve_unanswered(unanswered, bridge=bridge, job=job)
+        await _pause(bridge, f"Unstop redirected to external site ({page.url[:60]}). Finish in the browser.", job=job)
+        return ask_outcome("Did the external application succeed?", bridge=bridge, job=job)
+
+    body = (await page.locator("body").inner_text()).lower()
+    if "successfully applied" in body or "application submitted" in body or await applied_btn.count():
+        return "APPLIED", "Unstop apply submitted"
+
+    dialog = page.locator('[role="dialog"], [class*="drawer"], [class*="modal"]').last
+    root = dialog if await dialog.count() else page
+    if await has_captcha(page):
+        await _pause(bridge, "CAPTCHA on Unstop form. Solve it in the browser.", job=job)
+    await resolve_unanswered(await fill_form(root, profile, settings["resume_path"],
+                                             bridge=bridge, job=job), bridge=bridge, job=job)
+    submit = root.get_by_role("button", name=re.compile(r"submit|confirm|complete|apply", re.IGNORECASE))
+    if await submit.count():
+        return await submit_or_confirm(page, submit, settings, job=job)
+
+    await _pause(bridge, "Complete any remaining Unstop steps in the browser window.", job=job)
+    return ask_outcome("Did the Unstop application go through?", bridge=bridge, job=job)
+
+
 async def apply_generic(page, job, profile, settings):
     """Fallback for Indeed / Foundit / Remotive / Google-sourced links: fill visible fields and ask user."""
     bridge = settings.get("bridge")
@@ -530,7 +587,7 @@ HANDLERS = {
     "ashby": apply_ats_form,
     "indeed": apply_generic,
     "foundit": apply_generic,
-    "unstop": apply_generic,
+    "unstop": apply_unstop,
     "remotive": apply_generic,
 }
 

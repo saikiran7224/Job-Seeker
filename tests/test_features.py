@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from apply import assistant
 from conftest import JAVA_SKILLS, make_job
-from core import analytics, pipeline, scheduler, storage, tailoring
+from core import analytics, browser, notifications, pipeline, portfolio, scheduler, storage, tailoring
 from core.matcher import MatchRules
 from scrapers import ScrapeContext, SearchOptions, foundit, indeed, remotive, runner, unstop
 from test_web_app import fake_run
@@ -437,4 +437,152 @@ def test_browser_accounts_follow_search_preferences(client, monkeypatch, tmp_pat
     assert client.post("/api/browser/login", json={"sources": ["foundit"]}).json() == {"opened": True}
     _wait_for_thread(client.manager)
     assert seen_sources == [["linkedin", "indeed"], ["foundit"]]
+
+
+# ============================================================
+# 7. V2 UPGRADES: BULK, OUTREACH, PREP, PORTFOLIO, 4D & ALERTS
+# ============================================================
+
+def test_bulk_jobs_and_pipeline_export(client):
+    storage.save_evaluated(client.engine, make_job(job_url="https://bulk/1", title="Java Engineer"))
+    storage.save_evaluated(client.engine, make_job(job_url="https://bulk/2", title="Backend Dev"))
+    ids = [j["id"] for j in client.get("/api/jobs").json()["items"]]
+
+    res = client.post("/api/jobs/bulk", json={"job_ids": ids, "pipeline_stage": "INTERVIEW"})
+    assert res.status_code == 200 and res.json()["updated"] == 2
+    assert client.get("/api/jobs").json()["items"][0]["apply_status"] == "APPLIED"
+
+    exp = client.get("/api/pipeline/export")
+    assert exp.status_code == 200 and exp.content.startswith(b"PK")
+    assert exp.headers["X-Row-Count"] == "2"
+
+
+def test_tailor_resume_pdf_and_interview_prep(client, resume_pdf):
+    client.post("/api/resumes/upload", files={"file": ("cv.pdf", resume_pdf.read_bytes(), "application/pdf")})
+    client.put("/api/config/candidate", json={"value": {"full_name": "Alex Rao", "email": "alex@example.com"}})
+    storage.save_evaluated(client.engine, make_job(
+        job_url="https://prep/1", title="Java Backend Engineer", company="FinCore",
+        description="Needs Java, Spring Boot, Microservices, Docker, Kafka experience.",
+    ))
+    job_id = client.get("/api/jobs").json()["items"][0]["id"]
+    doc = client.post(f"/api/jobs/{job_id}/tailor", json={"tone": "professional"}).json()
+
+    rpdf = client.get(f"/api/tailored/{doc['id']}/download?format=resume_pdf")
+    assert rpdf.status_code == 200 and rpdf.content.startswith(b"%PDF")
+
+    prep = client.post(f"/api/jobs/{job_id}/interview-prep", json={"use_ai": False})
+    assert prep.status_code == 200
+    body = prep.json()
+    assert "FinCore" in body["elevator_pitch"]
+    assert len(body["technical_questions"]) >= 3
+    assert len(body["behavioral_questions"]) >= 3
+    assert len(body["checklist"]) >= 3
+
+
+def test_hiring_post_outreach_and_fuzzy_dedup(client):
+    storage.save_post(client.engine, {
+        "post_url": "https://linkedin.com/posts/hr-1",
+        "author_name": "Riya Sharma",
+        "author_headline": "Tech Recruiter at CloudNine",
+        "detected_role": "Backend Java Developer",
+        "all_emails": "riya@cloudnine.io",
+        "primary_email": "riya@cloudnine.io",
+        "matched_skills": "Java, Spring Boot",
+        "match_score": 88,
+        "resume_fit": "STRONG_MATCH",
+        "post_text": "Hiring Java developer! Email riya@cloudnine.io",
+        "scraped_date": date.today().isoformat(),
+    })
+    post_id = client.get("/api/posts").json()["items"][0]["id"]
+    out = client.post(f"/api/posts/{post_id}/outreach", json={"tone": "professional"})
+    assert out.status_code == 200
+    data = out.json()
+    assert "Backend Java Developer" in data["subject"]
+    assert "riya@cloudnine.io" in (data["mailto_url"] or "")
+    assert "Riya" in data["dm_message"]
+
+    # Cross-source fuzzy deduplication
+    storage.save_evaluated(client.engine, make_job(
+        job_url="https://linkedin.com/jobs/1", source="linkedin",
+        title="Backend Developer", company="Acme Pvt Ltd",
+    ))
+    seen = storage.SeenCache.load(client.engine)
+    assert seen.has_title_company("Backend Developer - Remote", "Acme India")
+    assert seen.has_title_company("Backend Developer (2-4 yrs)", "Acme Solutions")
+    assert not seen.has_title_company("Frontend React Lead", "OtherCorp")
+
+
+def test_apply_queue_min_score_and_unstop_handler(client, resume_pdf):
+    assert "unstop" in assistant.HANDLERS
+    client.post("/api/resumes/upload", files={"file": ("cv.pdf", resume_pdf.read_bytes(), "application/pdf")})
+    storage.save_evaluated(client.engine, make_job(job_url="https://unstop.com/j1", source="unstop", title="Low Match", match_score=50))
+    storage.save_evaluated(client.engine, make_job(job_url="https://unstop.com/j2", source="unstop", title="High Match", match_score=82))
+
+    q = storage.apply_queue(client.engine, sources=["unstop"], min_score=70)
+    assert len(q) == 1 and q[0]["title"] == "High Match"
+
+    res_none = client.post("/api/apply/start", json={"sources": ["unstop"], "min_score": 95})
+    assert res_none.status_code == 400
+
+    res_ok = client.post("/api/apply/start", json={"sources": ["unstop"], "min_score": 70, "limit": 5})
+    assert res_ok.status_code == 200 and res_ok.json()["count"] == 1
+    _wait_for_thread(client.manager)
+
+
+def test_portfolio_notifications_browser_status_and_4d_ui(client, resume_pdf, tmp_path, monkeypatch):
+    client.post("/api/resumes/upload", files={"file": ("cv.pdf", resume_pdf.read_bytes(), "application/pdf")})
+    client.put("/api/config/candidate", json={"value": {"full_name": "Meera Nair", "current_title": "Java Engineer", "email": "meera@dev.io"}})
+
+    port = client.get("/api/portfolio")
+    assert port.status_code == 200
+    pdata = port.json()
+    assert pdata["name"] == "Meera Nair" and "core" in pdata["skills"]
+
+    html_port = client.get("/api/portfolio/export")
+    assert html_port.status_code == 200 and "Meera Nair" in html_port.text and '<canvas id="bg"></canvas>' in html_port.text
+
+    # Edit & reset portfolio persistence
+    edited = client.put("/api/portfolio", json={
+        "name": "Meera N. Custom",
+        "headline": "Principal Backend Architect",
+        "projects": ["Distributed Job Crawler", "Realtime 4D Telemetry"],
+        "skills": {"core": ["Java", "Kafka"], "secondary": ["Docker"], "tools": ["Git"]},
+    })
+    assert edited.status_code == 200
+    edata = edited.json()
+    assert edata["edited"] is True and edata["name"] == "Meera N. Custom"
+    assert "Distributed Job Crawler" in edata["projects"]
+    assert "Meera N. Custom" in client.get("/api/portfolio/export").text
+
+    reset = client.delete("/api/portfolio")
+    assert reset.status_code == 200 and reset.json()["edited"] is False and reset.json()["name"] == "Meera Nair"
+
+    monkeypatch.setattr(browser, "PROFILE_DIR", tmp_path / "no_cookies")
+    bstat = client.get("/api/browser/status")
+    assert bstat.status_code == 200 and "unstop" in bstat.json()["sessions"]
+
+    # Notification config & mocked external transport
+    client.put("/api/config/notifications", json={"value": {
+        "desktop_strong_match": True, "desktop_reminders": True,
+        "min_alert_score": 80, "webhook_url": "https://hooks.test/abc",
+    }})
+    posted = []
+
+    def fake_handler(request):
+        posted.append((str(request.url), json.loads(request.content.decode())))
+        return httpx.Response(200, json={"ok": True})
+
+    sent = notifications.send_alert(client.engine, "Strong Match", "Java Engineer (88%)",
+                                    transport=httpx.MockTransport(fake_handler))
+    assert sent == {"webhook": True}
+    assert posted[0][0] == "https://hooks.test/abc"
+
+    html = client.get("/").text
+    assert "Candidate" not in html
+    for marker in ('data-tab="portfolio"', 'id="skillGalaxy3d"', 'id="timeScrub4d"',
+                   'id="bulkBar"', 'id="applyLaunchBox"', 'id="notifWebhook"', 'id="pipeExportBtn"',
+                   'id="animModal"', 'id="animLightGrid"', 'id="animDarkGrid"', 'data-anim-open',
+                   'id="portEditBtn"', 'id="portfolioEditor"', 'id="galaxyHud"', 'id="galaxyResetBtn"'):
+        assert marker in html
+
 

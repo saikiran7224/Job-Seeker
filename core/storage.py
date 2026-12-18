@@ -154,6 +154,14 @@ def default_config(profile=None):
         },
         "candidate": {**profile.get("personal", {}), **profile.get("answers", {})},
         "qa_rules": list(profile.get("qa_rules") or _default_qa_rules()),
+        "notifications": {
+            "desktop_strong_match": True,
+            "desktop_reminders": True,
+            "min_alert_score": 80,
+            "webhook_url": "",
+            "telegram_bot_token": "",
+            "telegram_chat_id": "",
+        },
         "skills": [],                  # empty until a resume is uploaded (no made-up starter skills)
     }
 
@@ -321,8 +329,26 @@ def configure_from_resume(engine, skills=None, queries=None, experience_years=No
 # SEEN CACHE (one query per scrape run)
 # ============================================================
 
+_FUZZY_EXP_RE = re.compile(r"\(\s*\d+\s*[-–to]*\s*\d*\s*\+?\s*(?:yrs?|years?)\s*\)|\[\s*\d+[^\]]*\]", re.I)
+_FUZZY_LOC_RE = re.compile(r"\s[-–|@]\s*(?:remote|hybrid|wfh|india|pune|bengaluru|bangalore|mumbai|hyderabad|chennai|delhi|noida|gurgaon)\b.*$", re.I)
+_COMPANY_SUFFIX_RE = re.compile(r"\b(?:pvt\.?|private|ltd\.?|limited|inc\.?|llc|corp\.?|llp|co\.?|technologies|solutions|services|systems|india)\b", re.I)
+
+
+def fuzzy_title(text):
+    t = _FUZZY_EXP_RE.sub(" ", text or "")
+    t = _FUZZY_LOC_RE.sub("", t)
+    t = re.sub(r"[^a-z0-9]+", " ", t.lower()).strip()
+    return t
+
+
+def fuzzy_company(text):
+    c = _COMPANY_SUFFIX_RE.sub(" ", text or "")
+    c = re.sub(r"[^a-z0-9]+", " ", c.lower()).strip()
+    return c
+
+
 class SeenCache:
-    """In-memory sets of stored job keys and (title, company) pairs.
+    """In-memory sets of stored job keys, exact (title, company), and fuzzy cross-board pairs.
 
     Loaded with ONE query at the start of a scrape; scrapers check it instead of
     querying the DB per card, and add() keeps it current as jobs are saved.
@@ -330,12 +356,20 @@ class SeenCache:
 
     def __init__(self, keys=(), pairs=()):
         self.keys = set(keys)
-        self.pairs = set(pairs)
+        self.pairs = set()
+        self.fuzzy_pairs = set()
+        for t, c in pairs:
+            nt, nc = _norm(t), _norm(c)
+            if nt and nc:
+                self.pairs.add((nt, nc))
+            ft, fc = fuzzy_title(t), fuzzy_company(c)
+            if len(ft) >= 4 and len(fc) >= 3:
+                self.fuzzy_pairs.add((ft, fc))
 
     @classmethod
     def load(cls, engine):
         rows = engine.fetchall("SELECT job_key, title, company FROM jobs")
-        return cls((r["job_key"] for r in rows), ((_norm(r["title"]), _norm(r["company"])) for r in rows))
+        return cls((r["job_key"] for r in rows), ((r["title"], r["company"]) for r in rows))
 
     def has_key(self, key):
         return key in self.keys
@@ -344,7 +378,12 @@ class SeenCache:
         return bool(url) and normalize_url(url) in self.keys
 
     def has_title_company(self, title, company):
-        return bool(title and company) and (_norm(title), _norm(company)) in self.pairs
+        if not (title and company):
+            return False
+        if (_norm(title), _norm(company)) in self.pairs:
+            return True
+        ft, fc = fuzzy_title(title), fuzzy_company(company)
+        return len(ft) >= 4 and len(fc) >= 3 and (ft, fc) in self.fuzzy_pairs
 
     def seen(self, job_url=None, title=None, company=None, key=None):
         return ((key is not None and self.has_key(key)) or self.has_url(job_url)
@@ -352,8 +391,12 @@ class SeenCache:
 
     def add(self, job):
         self.keys.add(make_job_key(job))
-        if job.get("title") and job.get("company"):
-            self.pairs.add((_norm(job["title"]), _norm(job["company"])))
+        t, c = job.get("title"), job.get("company")
+        if t and c:
+            self.pairs.add((_norm(t), _norm(c)))
+            ft, fc = fuzzy_title(t), fuzzy_company(c)
+            if len(ft) >= 4 and len(fc) >= 3:
+                self.fuzzy_pairs.add((ft, fc))
 
     def __len__(self):
         return len(self.keys)
@@ -562,16 +605,45 @@ def list_dates(engine, limit=30):
         (int(limit),))]
 
 
-def apply_queue(conn, sources=None, limit=10):
+def apply_queue(conn, sources=None, limit=10, min_score=0):
     """Best NEW, experience-eligible, strong/good-fit jobs, highest score first (Step 2)."""
     fits, params = _in(BEST_FITS)
     where = f"apply_status = 'NEW' AND experience_decision = 'SCRAPE_ELIGIBLE' AND resume_fit IN {fits}"
+    if int(min_score or 0) > 0:
+        where += " AND match_score >= ?"
+        params.append(int(min_score))
     if sources:
         clause, source_params = _source_clause(sources)
         where += f" AND {clause}"
         params += source_params
     return conn.fetchall(f"SELECT * FROM jobs WHERE {where} ORDER BY match_score DESC, id ASC LIMIT ?",
                          params + [int(limit)])
+
+
+def applied_today_count(engine, today=None):
+    today = (today or date.today()).isoformat()
+    return engine.scalar("SELECT COUNT(*) FROM jobs WHERE apply_status = 'APPLIED' AND substr(applied_at, 1, 10) = ?",
+                         (today,)) or 0
+
+
+def bulk_update_jobs(engine, job_ids, apply_status=None, pipeline_stage=None):
+    """Bulk update apply_status or pipeline_stage for a list of job IDs. Returns updated count."""
+    ids = [int(i) for i in (job_ids or [])]
+    if not ids:
+        return 0
+    if apply_status is not None and apply_status not in APPLY_STATUSES:
+        raise ValueError(f"Unknown apply status: {apply_status}")
+    now = _now()
+    count = 0
+    for jid in ids:
+        if pipeline_stage is not None:
+            from core import pipeline
+            if pipeline.update_job_pipeline(engine, jid, pipeline_stage=pipeline_stage):
+                count += 1
+        elif apply_status is not None:
+            if update_job(engine, jid, apply_status=apply_status):
+                count += 1
+    return count
 
 
 def kpis(engine, today=None):
