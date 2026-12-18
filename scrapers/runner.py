@@ -13,7 +13,7 @@ browser context, then records COMPLETED / STOPPED / FAILED.
 import asyncio
 import math
 
-from core import storage
+from core import notifications, storage
 from scrapers import ScrapeContext, SearchOptions
 
 SOURCES = ("linkedin", "naukri", "google", "indeed", "foundit", "unstop", "remotive")
@@ -174,6 +174,11 @@ async def run_scrape(engine, params, on_status=None, stop_event=None, dry_run=Fa
                "target": params["total"], "by_source": by_source, "error": error}
     await ctx.emit("run_finished", f"Run {status.lower()}: {ctx.saved}/{params['total']} relevant new jobs, "
                                    f"{ctx.filtered} filtered", **summary)
+    if not dry_run and engine is not None:
+        try:
+            notifications.notify_run_finished(engine, "jobs", summary, params=params)
+        except Exception:  # noqa: BLE001
+            pass
     return summary
 
 
@@ -247,4 +252,9 @@ async def run_posts_scrape(engine, params, on_status=None, stop_event=None, dry_
                "run_type": "posts"}
     await ctx.emit("run_finished", f"Run {status.lower()}: {ctx.saved}/{params['total']} new hiring posts, "
                                    f"{ctx.filtered} filtered", **summary)
+    if not dry_run and engine is not None:
+        try:
+            notifications.notify_run_finished(engine, "posts", summary, params=params)
+        except Exception:  # noqa: BLE001
+            pass
     return summary

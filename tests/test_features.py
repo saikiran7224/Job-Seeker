@@ -582,7 +582,59 @@ def test_portfolio_notifications_browser_status_and_4d_ui(client, resume_pdf, tm
     for marker in ('data-tab="portfolio"', 'id="skillGalaxy3d"', 'id="timeScrub4d"',
                    'id="bulkBar"', 'id="applyLaunchBox"', 'id="notifWebhook"', 'id="pipeExportBtn"',
                    'id="animModal"', 'id="animLightGrid"', 'id="animDarkGrid"', 'data-anim-open',
-                   'id="portEditBtn"', 'id="portfolioEditor"', 'id="galaxyHud"', 'id="galaxyResetBtn"'):
+                   'id="portEditBtn"', 'id="portfolioEditor"', 'id="galaxyHud"', 'id="galaxyResetBtn"',
+                   'id="telegramCard"', 'id="notifTgOnRun"', 'id="notifDetectTgBtn"'):
         assert marker in html
+
+
+def test_telegram_run_summary_and_chat_detection(client):
+    # Empty token fails fast
+    bad = client.post("/api/notifications/telegram/detect", json={"bot_token": ""})
+    assert bad.status_code == 400
+
+    # Mock getUpdates + sendMessage transport
+    calls = []
+
+    def tg_handler(request):
+        url = str(request.url)
+        if "getUpdates" in url:
+            return httpx.Response(200, json={
+                "ok": True,
+                "result": [{"message": {"chat": {"id": 99887766, "first_name": "Kiran", "username": "kiran_dev"}}}],
+            })
+        payload = json.loads(request.content.decode())
+        calls.append((url, payload))
+        return httpx.Response(200, json={"ok": True, "result": {"message_id": 1}})
+
+    detected = notifications.detect_telegram_chat_id("123:TESTTOKEN", transport=httpx.MockTransport(tg_handler))
+    assert detected["chat_id"] == "99887766" and detected["name"] == "Kiran"
+
+    storage.set_config(client.engine, "notifications", {
+        "desktop_strong_match": True,
+        "desktop_reminders": True,
+        "telegram_on_run_end": True,
+        "min_alert_score": 80,
+        "webhook_url": "",
+        "telegram_bot_token": "123:TESTTOKEN",
+        "telegram_chat_id": "99887766",
+    })
+    run_id = storage.create_run(client.engine, ["linkedin", "unstop"], {"queries": ["Java Developer"]}, 10)
+    storage.save_evaluated(client.engine, make_job(
+        run_id=run_id, source="unstop", job_url="https://unstop.com/jobs/1",
+        title="Java Spring Boot Developer", company="FinCore", match_score=91,
+    ))
+    sent = notifications.notify_run_finished(
+        client.engine, "jobs",
+        {"run_id": run_id, "status": "COMPLETED", "saved": 1, "filtered": 2, "target": 10, "by_source": {"unstop": 1}},
+        params={"queries": ["Java Developer"], "location": "Bengaluru"},
+        transport=httpx.MockTransport(tg_handler),
+    )
+    assert sent == {"telegram": True}
+    assert len(calls) == 1
+    msg_text = calls[0][1]["text"]
+    assert "1/10 new jobs" in msg_text
+    assert "Java Spring Boot Developer @ FinCore" in msg_text
+    assert "91%" in msg_text and "https://unstop.com/jobs/1" in msg_text
+
 
 

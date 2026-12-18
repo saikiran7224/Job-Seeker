@@ -1024,6 +1024,40 @@
         <button id="signInBtn" class="btn btn-ghost mt-3"><i data-icon="external"></i><span>Open Browser to Sign In (LinkedIn / Naukri)</span></button>
       </div>
 
+      <div class="card p-5" id="telegramCard">
+        <div class="section-title"><span class="ico t-sky"><i data-icon="send"></i></span>Telegram Bot &amp; Alerts</div>
+        <p class="mut text-[12.5px] mt-1.5">Automatically send a summary of all found jobs (title, company, match %, links) to your Telegram right when any search finishes.</p>
+        <div class="note mt-3 text-[12px] leading-relaxed">
+          <b>How to connect in 3 quick steps:</b><br>
+          1. Message <code>@BotFather</code> in Telegram → send <code>/newbot</code> → copy the Bot Token.<br>
+          2. Open your new bot in Telegram and send <code>hi</code> (or click Start).<br>
+          3. Paste the token below, click <b>Detect Chat ID</b>, then click <b>Save &amp; Test Alert</b>.
+        </div>
+        <div class="space-y-2.5 mt-3">
+          <label class="check"><input type="checkbox" id="notifTgOnRun" checked>Send Telegram job summary when search finishes</label>
+          <label class="check"><input type="checkbox" id="notifDeskMatch" checked>Desktop alert for strong matches</label>
+          <label class="check"><input type="checkbox" id="notifDeskRem" checked>Desktop alert when follow-up reminders are due</label>
+          <div class="grid sm:grid-cols-2 gap-2.5 pt-1">
+            <label><span class="lbl">Telegram Bot Token</span><input id="notifTgToken" class="field w-full mono" placeholder="123456:ABC-DEF..."></label>
+            <div>
+              <span class="lbl">Telegram Chat ID</span>
+              <div class="flex gap-1.5">
+                <input id="notifTgChat" class="field flex-1 mono" placeholder="987654321">
+                <button id="notifDetectTgBtn" type="button" class="btn btn-soft btn-sm shrink-0">Detect Chat ID</button>
+              </div>
+            </div>
+          </div>
+          <div class="grid sm:grid-cols-2 gap-2.5">
+            <label><span class="lbl">Minimum match % for desktop alerts</span><input id="notifMinScore" type="number" min="0" max="100" value="80" class="field w-28 mono"></label>
+            <label><span class="lbl">Optional Webhook URL (Discord / Slack)</span><input id="notifWebhook" class="field w-full" placeholder="https://hooks.example.com/..."></label>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button id="notifPermBtn" type="button" class="btn btn-ghost btn-sm"><i data-icon="bell"></i>Enable Desktop Alerts</button>
+            <button id="notifSaveTestBtn" type="button" class="btn btn-primary btn-sm"><i data-icon="send"></i>Save &amp; Test Alert</button>
+          </div>
+        </div>
+      </div>
+
       <div class="card p-5">
         <div class="section-title"><span class="ico t-vio"><i data-icon="bot"></i></span>Auto-Fill Profile &amp; Q&amp;A Rules</div>
         <p class="mut text-[12.5px] mt-1.5">Used by the Web Application Assistant to pre-fill job forms and cover letters.</p>
@@ -1069,23 +1103,6 @@
           <div class="tx font-semibold text-[13px] flex items-center gap-2"><i data-icon="sparkles" class="acc"></i>AI resume parsing (optional)</div>
           <label class="check mt-2.5"><input type="checkbox" id="useAi">Also use Gemini when I upload a resume</label>
           <p id="aiHint" class="mut text-[12px] mt-1.5"></p>
-        </div>
-        <div class="rounded-xl p-4" style="border:1px solid var(--border);background:var(--surface-2)">
-          <div class="tx font-semibold text-[13px] flex items-center gap-2"><i data-icon="bell" class="acc"></i>Notifications &amp; Alerts</div>
-          <div class="space-y-2.5 mt-2.5">
-            <label class="check"><input type="checkbox" id="notifDeskMatch" checked>Desktop alert for strong matches</label>
-            <label class="check"><input type="checkbox" id="notifDeskRem" checked>Desktop alert when follow-up reminders are due</label>
-            <label class="block"><span class="lbl">Minimum match % for alerts</span><input id="notifMinScore" type="number" min="0" max="100" value="75" class="field w-28 mono"></label>
-            <label class="block"><span class="lbl">Webhook URL (Discord / Slack / custom)</span><input id="notifWebhook" class="field w-full" placeholder="https://hooks.example.com/..."></label>
-            <div class="grid grid-cols-2 gap-2">
-              <label><span class="lbl">Telegram Bot Token</span><input id="notifTgToken" class="field w-full mono" placeholder="123456:ABC..."></label>
-              <label><span class="lbl">Telegram Chat ID</span><input id="notifTgChat" class="field w-full mono" placeholder="987654321"></label>
-            </div>
-            <div class="flex flex-wrap gap-2 pt-1">
-              <button id="notifPermBtn" type="button" class="btn btn-ghost btn-sm"><i data-icon="bell"></i>Enable Desktop Alerts</button>
-              <button id="notifSaveTestBtn" type="button" class="btn btn-soft btn-sm"><i data-icon="check"></i>Save &amp; Test Alert</button>
-            </div>
-          </div>
         </div>
         <div class="rounded-xl p-4" style="border:1px solid var(--border);background:var(--surface-2)">
           <div class="tx font-semibold text-[13px] flex items-center gap-2"><i data-icon="database" class="acc"></i>Database</div>
@@ -2329,14 +2346,27 @@ async function loadConfig() {
   $("#apExp").value = ap.total_experience || ""; $("#apNotice").value = ap.notice_period || "";
   $("#apCtc").value = ap.current_ctc || ""; $("#apEctc").value = ap.expected_ctc || "";
   const nc = c.notifications || {};
+  $("#notifTgOnRun").checked = nc.telegram_on_run_end !== false;
   $("#notifDeskMatch").checked = nc.desktop_strong_match !== false;
   $("#notifDeskRem").checked = nc.desktop_reminders !== false;
-  $("#notifMinScore").value = nc.min_alert_score ?? 75;
+  $("#notifMinScore").value = nc.min_alert_score ?? 80;
   $("#notifWebhook").value = nc.webhook_url || "";
   $("#notifTgToken").value = nc.telegram_bot_token || "";
   $("#notifTgChat").value = nc.telegram_chat_id || "";
   renderQaRules();
 }
+$("#notifDetectTgBtn").onclick = async () => {
+  const bot_token = $("#notifTgToken").value.trim();
+  if (!bot_token) return toast("Paste your Telegram Bot Token from @BotFather first", false);
+  const btn = $("#notifDetectTgBtn"), prev = btn.textContent;
+  btn.disabled = true; btn.textContent = "Checking…";
+  try {
+    const res = await api("/api/notifications/telegram/detect", jsonOpts("POST", { bot_token }));
+    $("#notifTgChat").value = res.chat_id;
+    toast(`Detected chat for ${res.name} (${res.chat_id})`);
+  } catch (err) { fail(err); }
+  finally { btn.disabled = false; btn.textContent = prev; }
+};
 $("#notifPermBtn").onclick = async () => {
   if (!("Notification" in window)) return toast("Browser desktop notifications are not supported here", false);
   const perm = await Notification.requestPermission();
@@ -2344,9 +2374,10 @@ $("#notifPermBtn").onclick = async () => {
 };
 $("#notifSaveTestBtn").onclick = async () => {
   const next = {
+    telegram_on_run_end: $("#notifTgOnRun").checked,
     desktop_strong_match: $("#notifDeskMatch").checked,
     desktop_reminders: $("#notifDeskRem").checked,
-    min_alert_score: Math.max(0, Math.min(100, +$("#notifMinScore").value || 75)),
+    min_alert_score: Math.max(0, Math.min(100, +$("#notifMinScore").value || 80)),
     webhook_url: $("#notifWebhook").value.trim(),
     telegram_bot_token: $("#notifTgToken").value.trim(),
     telegram_chat_id: $("#notifTgChat").value.trim(),
@@ -2358,7 +2389,10 @@ $("#notifSaveTestBtn").onclick = async () => {
     notifyDesktop("Job Seeker Alerts Ready", "Strong match & reminder notifications are enabled.", "test-alert");
     const ext = [];
     if (res.sent.webhook) ext.push("Webhook sent");
-    if (res.sent.telegram) ext.push("Telegram sent");
+    if (res.sent.telegram) ext.push("Telegram sent!");
+    else if (next.telegram_bot_token && next.telegram_chat_id && res.sent.telegram === false) {
+      return toast("Settings saved, but Telegram test failed — verify Bot Token & Chat ID", false);
+    }
     toast(ext.length ? `Saved & ${ext.join(", ")}` : "Notification settings saved");
   } catch (err) { fail(err); }
 };

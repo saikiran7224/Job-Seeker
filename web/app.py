@@ -212,6 +212,10 @@ class ScrapeManager:
             status = "STOPPED" if self.stop_event.is_set() else "COMPLETED"
             self.push("run_finished", f"Application assistant {status.lower()}: {summary}",
                       status=status, summary=summary)
+            try:
+                notifications.notify_run_finished(engine, "apply", {"status": status, "summary": summary})
+            except Exception:  # noqa: BLE001
+                pass
         except Exception as exc:  # noqa: BLE001 - surfaced to the UI
             self.push("run_finished", f"Application assistant failed: {exc}", status="FAILED")
         finally:
@@ -446,6 +450,10 @@ class OutreachRequest(BaseModel):
 class NotificationTestRequest(BaseModel):
     title: str = "Job Seeker Test Alert"
     message: str = "Notifications are connected and working!"
+
+
+class TelegramDetectRequest(BaseModel):
+    bot_token: str
 
 
 class PortfolioUpdateRequest(BaseModel):
@@ -951,6 +959,13 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
         req = body or NotificationTestRequest()
         sent = notifications.send_alert(engine(), req.title, req.message)
         return {"sent": sent}
+
+    @app.post("/api/notifications/telegram/detect")
+    def detect_telegram_chat(body: TelegramDetectRequest):
+        try:
+            return notifications.detect_telegram_chat_id(body.bot_token)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
 
     # ---------------------------------------------------------------- scheduled searches
     @app.get("/api/schedules")

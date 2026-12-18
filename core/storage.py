@@ -157,6 +157,7 @@ def default_config(profile=None):
         "notifications": {
             "desktop_strong_match": True,
             "desktop_reminders": True,
+            "telegram_on_run_end": True,
             "min_alert_score": 80,
             "webhook_url": "",
             "telegram_bot_token": "",
