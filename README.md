@@ -54,6 +54,21 @@ apply/               assisted apply (Step 2, CLI only; uses profile.json from pr
 tests/               pytest suite (uses temporary databases and generated PDFs)
 ```
 
+## Safe Usage Rules (Strongly Recommended)
+
+Job boards actively monitor automated browsing and form submissions. To protect your accounts (especially **LinkedIn**) from checkpoints, temporary cooldowns, or bans:
+
+1. **Keep LinkedIn runs small and infrequent:** Set **Jobs = `20–30`** when LinkedIn is enabled and run at most **1–2 searches per day** (never put LinkedIn on an **Hourly** schedule).
+2. **Avoid back-to-back LinkedIn actions:** Space out **Job Search**, **Hiring Posts**, and **Easy Apply** runs on LinkedIn rather than running them consecutively in the same hour.
+3. **Prefer manual review on LinkedIn Auto-Apply:** Keep **Auto-submit** unchecked for LinkedIn; reserve selective auto-apply testing (`Min match ≥ 70%`, `Max jobs ≤ 5–10`) for lower-risk boards or manual confirmation.
+4. **Stay on one IP/network:** Do not switch VPNs mid-session while logged in.
+5. **Know the risk by source:**
+   - **Remotive** uses an official public API (0% account risk, no login).
+   - **Google Jobs** works without signing into your personal Google account (may show a temporary CAPTCHA if over-queried).
+   - **Naukri, Unstop, Foundit & Indeed** are lower risk for search-only runs (mainly CAPTCHA / rate-limit walls if pushed hard), while automated form submissions still require small daily batches.
+   - **LinkedIn** requires your personal login cookie (`li_at`) for every run and carries the highest restriction sensitivity.
+6. **Never bypass checkpoints or CAPTCHAs:** If any site shows a security check or *"Verify you are human"* / *"Unusual activity"* notice, solve it manually or click **Stop**, pause LinkedIn scraping for **3–7 days**, and lower batch sizes afterward.
+
 ## Notes
 
 - Use it for your own job search and respect each site's terms of use. Searches run at a human pace.
