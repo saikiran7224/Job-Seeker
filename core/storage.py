@@ -184,10 +184,11 @@ def _upgrade_filters(engine):
     set_config(engine, "filters", filters)
 
 
-def seed_defaults(engine, resume_path=DEFAULT_RESUME):
+def seed_defaults(engine, resume_path=DEFAULT_RESUME, seed_profile=True):
     """Fill missing app_config keys (never overwrites). Optionally seed a resume PDF if none exists."""
     existing = set(get_all_config(engine))
-    for key, value in default_config().items():
+    cfg = default_config() if seed_profile else default_config(profile={})
+    for key, value in cfg.items():
         if key not in existing:
             set_config(engine, key, value)
     _upgrade_filters(engine)

@@ -55,9 +55,9 @@ BROWSER_CHANNELS = ("chrome", "msedge", None)
 NAVIGATION_TIMEOUT_MS = 60000
 
 
-def _launch_options(channel, ignore_default_args):
+def _launch_options(channel, ignore_default_args, profile_dir=None):
     options = {
-        "user_data_dir": str(PROFILE_DIR),
+        "user_data_dir": str(Path(profile_dir) if profile_dir else PROFILE_DIR),
         "viewport": {"width": 1366, "height": 900},
         "args": list(LAUNCH_ARGS),
         "ignore_default_args": list(ignore_default_args),
@@ -67,8 +67,8 @@ def _launch_options(channel, ignore_default_args):
     return options
 
 
-async def launch_context(playwright, headless=False):
-    """Open the persistent browser context on browser_profile/. Returns (context, first_page).
+async def launch_context(playwright, headless=False, profile_dir=None):
+    """Open the persistent browser context on browser_profile/ (or user `profile_dir`). Returns (context, first_page).
 
     Tries signed Google Chrome, then Microsoft Edge, then Playwright's bundled Chromium, always
     without the automation / --no-sandbox flags. Only if all of those fail (e.g. a restricted
@@ -80,7 +80,7 @@ async def launch_context(playwright, headless=False):
     for channel, ignored in attempts:
         try:
             context = await playwright.chromium.launch_persistent_context(
-                headless=headless, **_launch_options(channel, ignored))
+                headless=headless, **_launch_options(channel, ignored, profile_dir=profile_dir))
         except Exception as exc:  # noqa: BLE001 - fall back to the next available browser
             error = exc
             continue
@@ -196,14 +196,15 @@ def find_system_browser(candidates=None):
     return None
 
 
-def sign_in_command(executable, urls=None):
+def sign_in_command(executable, urls=None, profile_dir=None):
     """A plain browser launch on browser_profile/: no Playwright / automation flags at all."""
-    return [executable, f"--user-data-dir={PROFILE_DIR}", "--no-first-run",
+    prof = Path(profile_dir) if profile_dir else PROFILE_DIR
+    return [executable, f"--user-data-dir={prof}", "--no-first-run",
             "--no-default-browser-check", "--new-window", *(urls or SIGN_IN_PAGES.values())]
 
 
 async def open_sign_in_browser(on_status=None, timeout_s=1800, launch=None, find_browser=None,
-                               popen=None, sources=None):
+                               popen=None, sources=None, profile_dir=None):
     """Open browser_profile/ on the sign-in pages for `sources` (default LinkedIn + Naukri) and wait until closed.
 
     Uses the installed Chrome / Edge directly (no automation flags, so LinkedIn treats it as a
@@ -216,9 +217,17 @@ async def open_sign_in_browser(on_status=None, timeout_s=1800, launch=None, find
     labels = ", ".join(pages.keys())
     executable = (find_browser or find_system_browser)() if launch is None else None
     if executable:
-        await _run_native_browser(executable, on_status, timeout_s, popen or subprocess.Popen, urls=urls, labels=labels)
-    elif sources:
-        await _run_playwright_browser(on_status, timeout_s, launch, pages=pages)
+        kw = {"urls": urls, "labels": labels}
+        if profile_dir is not None:
+            kw["profile_dir"] = profile_dir
+        await _run_native_browser(executable, on_status, timeout_s, popen or subprocess.Popen, **kw)
+    elif sources or profile_dir is not None:
+        kw = {}
+        if sources:
+            kw["pages"] = pages
+        if profile_dir is not None:
+            kw["profile_dir"] = profile_dir
+        await _run_playwright_browser(on_status, timeout_s, launch, **kw)
     else:
         await _run_playwright_browser(on_status, timeout_s, launch)
     await _notify(on_status, "browser_closed", "Sign-in browser closed. Your sign-ins are saved for future searches.")
@@ -227,9 +236,10 @@ async def open_sign_in_browser(on_status=None, timeout_s=1800, launch=None, find
 OPENED_MESSAGE = "Sign-in browser open: sign in to LinkedIn and Naukri, then close the window."
 
 
-async def _run_native_browser(executable, on_status, timeout_s, popen, urls=None, labels="LinkedIn and Naukri"):
-    PROFILE_DIR.mkdir(parents=True, exist_ok=True)
-    process = popen(sign_in_command(executable, urls=urls), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+async def _run_native_browser(executable, on_status, timeout_s, popen, urls=None, labels="LinkedIn and Naukri", profile_dir=None):
+    prof = Path(profile_dir) if profile_dir else PROFILE_DIR
+    prof.mkdir(parents=True, exist_ok=True)
+    process = popen(sign_in_command(executable, urls=urls, profile_dir=prof), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     msg = OPENED_MESSAGE if not urls or list(urls) == list(SIGN_IN_PAGES.values()) \
         else f"Sign-in browser open: sign in to {labels}, then close the window."
     await _notify(on_status, "browser_opened", msg)
@@ -255,12 +265,15 @@ async def _close_gracefully(process, grace_s=15):
         process.kill()
 
 
-async def _run_playwright_browser(on_status, timeout_s, launch, pages=None):
+async def _run_playwright_browser(on_status, timeout_s, launch, pages=None, profile_dir=None):
     from playwright.async_api import async_playwright
 
     pages = pages or SIGN_IN_PAGES
     async with async_playwright() as playwright:
-        context, page = await (launch or launch_context)(playwright)
+        if launch:
+            context, page = await launch(playwright)
+        else:
+            context, page = await launch_context(playwright, profile_dir=profile_dir)
         closed = asyncio.Event()
         context.on("close", lambda *_: closed.set())
         try:

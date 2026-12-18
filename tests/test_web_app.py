@@ -30,7 +30,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "PROFILE_FILE", tmp_path / "no_profile.json")   # ignore any local profile.json
     db_url = f"sqlite:///{(tmp_path / 'web.db').as_posix()}"
     manager = ScrapeManager(run_func=fake_run)
-    app = create_app(db_url=db_url, manager=manager, upload_dir=tmp_path / "uploads")
+    app = create_app(db_url=db_url, manager=manager, upload_dir=tmp_path / "uploads", require_auth=False)
     with TestClient(app) as test_client:
         test_client.manager = manager
         test_client.engine = storage.connect(db_url)

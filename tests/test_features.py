@@ -35,7 +35,7 @@ def client(tmp_path, monkeypatch):
         return {"APPLIED": 1}
 
     manager = ScrapeManager(run_func=fake_run, apply_func=fake_apply)
-    app = create_app(db_url=db_url, manager=manager, upload_dir=tmp_path / "uploads")
+    app = create_app(db_url=db_url, manager=manager, upload_dir=tmp_path / "uploads", require_auth=False)
     with TestClient(app) as tc:
         tc.manager = manager
         tc.engine = storage.connect(db_url)

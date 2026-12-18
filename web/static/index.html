@@ -457,6 +457,66 @@
 </div>
 <canvas id="bg3d" aria-hidden="true"></canvas>
 
+<!-- ============================== AUTH GATE (Sign In / Create Account) ============================== -->
+<div id="authGate" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 overflow-auto">
+  <div class="card w-full max-w-md p-6 sm:p-7 space-y-5 shadow-2xl">
+    <div class="flex items-start justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="cube-scene" title="Job Seeker 3D">
+          <div class="cube3d">
+            <div class="cube-face cf-f">JS</div><div class="cube-face cf-b">3D</div>
+            <div class="cube-face cf-r">AI</div><div class="cube-face cf-l">★</div>
+            <div class="cube-face cf-t"></div><div class="cube-face cf-d"></div>
+          </div>
+        </div>
+        <div>
+          <h1 class="tx text-xl font-extrabold tracking-tight">Job Seeker</h1>
+          <div class="mut text-[12px]">Private Workspace · Multi-User Isolation</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button class="theme-btn" data-anim-open title="Background animations" aria-label="Background animations"><i data-icon="sparkles"></i></button>
+        <button class="theme-btn" data-theme-toggle title="Switch light / dark theme" aria-label="Switch light / dark theme">
+          <i data-icon="moon" class="show-light"></i><i data-icon="sun" class="show-dark"></i></button>
+      </div>
+    </div>
+
+    <div class="seg w-full" id="authModeSeg" role="group" aria-label="Authentication mode">
+      <button type="button" data-v="login" class="flex-1 justify-center on">Sign In</button>
+      <button type="button" data-v="register" class="flex-1 justify-center">Create Account</button>
+    </div>
+
+    <div id="authHint" class="hidden note text-[12.5px] leading-relaxed"></div>
+    <div id="authError" class="hidden banner p-3 text-[12.5px] font-medium" style="color:var(--bad)"></div>
+
+    <form id="authLoginForm" class="space-y-3">
+      <label class="block"><span class="lbl">Username or Email</span>
+        <input id="alLogin" class="field w-full" autocomplete="username" placeholder="username or you@example.com" required></label>
+      <label class="block"><span class="lbl">Password</span>
+        <input id="alPass" type="password" class="field w-full" autocomplete="current-password" placeholder="Enter your password" required></label>
+      <button type="submit" id="alSubmit" class="btn btn-primary w-full justify-center">
+        <i data-icon="log-in"></i><span>Sign In to Workspace</span>
+      </button>
+    </form>
+
+    <form id="authRegForm" class="hidden space-y-3">
+      <label class="block"><span class="lbl">Display Name</span>
+        <input id="arName" class="field w-full" placeholder="Your full name"></label>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <label class="block"><span class="lbl">Username</span>
+          <input id="arUser" class="field w-full" autocomplete="username" placeholder="e.g. alex_dev" required></label>
+        <label class="block"><span class="lbl">Email</span>
+          <input id="arEmail" type="email" class="field w-full" autocomplete="email" placeholder="you@example.com" required></label>
+      </div>
+      <label class="block"><span class="lbl">Password (min 6 characters)</span>
+        <input id="arPass" type="password" class="field w-full" autocomplete="new-password" placeholder="Choose a strong password" required></label>
+      <button type="submit" id="arSubmit" class="btn btn-primary w-full justify-center">
+        <i data-icon="user"></i><span id="arBtnLabel">Create Private Account</span>
+      </button>
+    </form>
+  </div>
+</div>
+
 <!-- ============================== SIDEBAR (desktop) ============================== -->
 <aside class="sidebar">
   <div class="h-16 px-5 flex items-center gap-3 bb">
@@ -489,6 +549,14 @@
       <div id="sideLiveText" class="mut text-[12px] mt-1.5"></div>
       <div class="bar mt-2"><div id="sideLiveBar" style="width:0%"></div></div>
     </button>
+    <div id="authUserBox" class="hidden flex items-center gap-2 px-2.5 py-2 rounded-xl" style="border:1px solid var(--border);background:var(--surface-2)">
+      <i data-icon="user" class="acc i-xs"></i>
+      <div class="min-w-0 flex-1 leading-tight">
+        <div id="authUserLabel" class="tx font-semibold text-[12px] truncate"></div>
+        <div id="authUserRole" class="faint text-[10.5px]"></div>
+      </div>
+      <button type="button" class="icon-btn !w-7 !h-7" data-logout title="Sign Out" aria-label="Sign Out"><i data-icon="log-out" class="i-xs"></i></button>
+    </div>
     <div class="flex items-center gap-2 px-1">
       <span id="dbPill" class="db-pill"><span class="dot"></span>…</span>
       <button class="theme-btn ml-auto" data-anim-open title="Background animations (Light &amp; Dark)" aria-label="Background animations">
@@ -507,6 +575,7 @@
     <span class="db-pill ml-auto"><span class="dot"></span>…</span>
     <button class="theme-btn" data-anim-open title="Background animations (Light &amp; Dark)" aria-label="Background animations"><i data-icon="sparkles"></i></button>
     <button class="theme-btn" data-theme-toggle aria-label="Switch light / dark theme"><i data-icon="moon" class="show-light"></i><i data-icon="sun" class="show-dark"></i></button>
+    <button class="theme-btn hidden" data-logout title="Sign Out" aria-label="Sign Out"><i data-icon="log-out"></i></button>
   </div>
   <nav class="px-2 pb-2.5 flex items-center gap-1 overflow-x-auto" aria-label="Main (mobile)">
     <button data-tab="jobs" class="mtab active flex-1"><i data-icon="briefcase"></i>Jobs<span class="nav-badge hidden" data-badge="jobs"></span></button>
@@ -1300,6 +1369,7 @@ const ICONS = {
   sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
   "log-in": '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/>',
+  "log-out": '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
   "chevron-left": '<path d="m15 18-6-6 6-6"/>',
   "chevron-right": '<path d="m9 18 6-6-6-6"/>',
   "arrow-right": '<path d="M5 12h14M13 6l6 6-6 6"/>',
@@ -1368,6 +1438,10 @@ function toast(msg, ok = true) {
 }
 async function api(path, opts = {}) {
   const res = await fetch(path, opts);
+  if (res.status === 401 && !path.startsWith("/api/auth/")) {
+    showAuthGate({ authenticated: false, require_auth: true, has_users: true, has_existing_data: false });
+    throw new Error("Please sign in to continue");
+  }
   if (!res.ok) {
     let detail = res.statusText;
     try { detail = (await res.json()).detail || detail; } catch (e) {}
@@ -2018,7 +2092,9 @@ function notifyDesktop(title, body, tagKey) {
   try { new Notification(title, { body, tag: tagKey || undefined }); } catch (e) {}
 }
 function connectEvents() {
+  if (state.es) { try { state.es.close(); } catch (e) {} }
   const es = new EventSource(`/api/scrape/events?after=${state.lastSeq}`);
+  state.es = es;
   es.onmessage = (msg) => {
     const e = JSON.parse(msg.data); state.lastSeq = e.seq; logLine(e);
     const live = e.seq > state.replayUntil;            // replayed history after a reload: no toasts
@@ -2036,7 +2112,7 @@ function connectEvents() {
     if (e.type === "run_finished") { if (live) toast(e.message, e.status !== "FAILED"); refreshAll(); }
     statusSoon();
   };
-  es.onerror = () => { es.close(); setTimeout(connectEvents, 3000); };
+  es.onerror = () => { es.close(); if (!state.loggedOut) setTimeout(connectEvents, 3000); };
 }
 $("#runBtn").onclick = async () => {
   if (state.running) return stopRun();
@@ -3693,13 +3769,59 @@ async function applySearchDefaults() {
   $$(".src").forEach(c => c.checked = s.sources.includes(c.value));
   updateRunAvailability();
 }
-(async function init() {
+// ------------------------------------------------------------------ auth & workspace startup
+let authMode = "login";
+function setAuthMode(mode) {
+  authMode = mode;
+  syncSeg("#authModeSeg", mode);
+  $("#authLoginForm").classList.toggle("hidden", mode !== "login");
+  $("#authRegForm").classList.toggle("hidden", mode !== "register");
+  $("#authError").classList.add("hidden");
+}
+bindSeg("#authModeSeg", setAuthMode);
+
+function setShellVisible(show) {
+  $(".sidebar").classList.toggle("hidden", !show);
+  $(".topbar").classList.toggle("hidden", !show);
+  $(".main").classList.toggle("hidden", !show);
+  $("#authGate").classList.toggle("hidden", show);
+}
+function showAuthGate(st) {
+  state.loggedOut = true;
+  if (state.es) { try { state.es.close(); } catch (e) {} state.es = null; }
+  setShellVisible(false);
+  const hint = $("#authHint");
+  if (!st.has_users) {
+    setAuthMode("register");
+    $("#arBtnLabel").textContent = st.has_existing_data ? "Create Owner Account & Keep Data" : "Create Owner Account";
+    hint.textContent = st.has_existing_data
+      ? "First-time setup: create your owner login. All existing local jobs, resumes & settings on this machine stay preserved in your account."
+      : "Fresh workspace: create your private account to begin.";
+    hint.classList.remove("hidden");
+  } else {
+    setAuthMode("login");
+    $("#arBtnLabel").textContent = "Create Private Account";
+    hint.classList.add("hidden");
+  }
+}
+function updateAuthUserUI(st) {
+  const showBox = !!(st && st.require_auth && st.user);
+  $("#authUserBox").classList.toggle("hidden", !showBox);
+  $$("[data-logout]").forEach(b => b.classList.toggle("hidden", !showBox));
+  if (showBox) {
+    $("#authUserLabel").textContent = st.user.display_name || st.user.username;
+    $("#authUserRole").textContent = st.user.is_owner ? "Owner Workspace" : "Private Workspace";
+  }
+}
+async function bootWorkspace() {
+  state.loggedOut = false;
+  setShellVisible(true);
   $("#pageSize").value = String(state.pageSize); $("#pPageSize").value = String(state.pPageSize);
   syncSeg("#fStatusSeg", state.jStatus); syncSeg("#pStatusSeg", state.pStatus); syncSeg("#pContactSeg", state.pContact);
   renderKpis($("#kpis"), JOB_KPIS, null, filters(), JOB_DEFAULTS); renderKpis($("#pKpis"), POST_KPIS, null, postFilters(), POST_DEFAULTS);
   try {
     const st = await api("/api/scrape/status");
-    state.replayUntil = st.last_seq || 0;                 // events up to here are history (no toasts)
+    state.replayUntil = st.last_seq || 0;
     state.kind = st.kind || null;
     await Promise.all([loadMeta(), loadJobs(), loadConfig(), loadPostsMeta()]);
     await applySearchDefaults();
@@ -3713,6 +3835,53 @@ async function applySearchDefaults() {
     updateSignIn(st);
     loadBrowserStatus().catch(() => {});
     connectEvents();
+  } catch (err) { fail(err); }
+}
+
+$("#authLoginForm").onsubmit = async (e) => {
+  e.preventDefault(); $("#authError").classList.add("hidden");
+  try {
+    const res = await api("/api/auth/login", jsonOpts("POST", { login: $("#alLogin").value.trim(), password: $("#alPass").value }));
+    $("#alPass").value = "";
+    const st = { authenticated: true, require_auth: true, user: res.user };
+    updateAuthUserUI(st);
+    toast(`Welcome back, ${res.user.display_name || res.user.username}`);
+    await bootWorkspace();
+  } catch (err) { $("#authError").textContent = err.message; $("#authError").classList.remove("hidden"); }
+};
+$("#authRegForm").onsubmit = async (e) => {
+  e.preventDefault(); $("#authError").classList.add("hidden");
+  try {
+    const res = await api("/api/auth/register", jsonOpts("POST", {
+      display_name: $("#arName").value.trim(), username: $("#arUser").value.trim(),
+      email: $("#arEmail").value.trim(), password: $("#arPass").value,
+    }));
+    $("#arPass").value = "";
+    const st = { authenticated: true, require_auth: true, user: res.user };
+    updateAuthUserUI(st);
+    toast(`Account created for ${res.user.display_name || res.user.username}`);
+    await bootWorkspace();
+  } catch (err) { $("#authError").textContent = err.message; $("#authError").classList.remove("hidden"); }
+};
+$$("[data-logout]").forEach(b => b.onclick = async () => {
+  try { await api("/api/auth/logout", { method: "POST" }); } catch (e) {}
+  state.jobs = {}; state.posts = {}; state.config = null; state.portfolio = null;
+  const st = await api("/api/auth/status").catch(() => ({ authenticated: false, require_auth: true, has_users: true }));
+  updateAuthUserUI(st);
+  showAuthGate(st);
+  toast("Signed out");
+});
+
+(async function init() {
+  applyAnimPrefs();
+  try {
+    const authSt = await api("/api/auth/status");
+    updateAuthUserUI(authSt);
+    if (authSt.require_auth && !authSt.authenticated) {
+      showAuthGate(authSt);
+      return;
+    }
+    await bootWorkspace();
   } catch (err) { fail(err); }
 })();
 </script>

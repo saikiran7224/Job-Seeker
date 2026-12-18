@@ -170,8 +170,28 @@ TABLES = {
         ("created_at", "VARCHAR(19) NOT NULL"),
         ("updated_at", "VARCHAR(19) NOT NULL"),
     ],
+    "users": [
+        ("id", "PK"),
+        ("username", "VARCHAR(64) NOT NULL UNIQUE"),
+        ("email", "VARCHAR(255) NOT NULL UNIQUE"),
+        ("display_name", "VARCHAR(128)"),
+        ("password_hash", "VARCHAR(255) NOT NULL"),
+        ("is_owner", "BOOL NOT NULL DEFAULT 0"),
+        ("db_path", "VARCHAR(1024)"),
+        ("upload_dir", "VARCHAR(1024)"),
+        ("profile_dir", "VARCHAR(1024)"),
+        ("created_at", "VARCHAR(19) NOT NULL"),
+        ("last_login_at", "VARCHAR(19)"),
+    ],
+    "user_sessions": [
+        ("id", "PK"),
+        ("token_hash", "VARCHAR(64) NOT NULL UNIQUE"),
+        ("user_id", "INTEGER NOT NULL REFERENCES users(id)"),
+        ("expires_at", "VARCHAR(19) NOT NULL"),
+        ("created_at", "VARCHAR(19) NOT NULL"),
+    ],
 }
-TABLE_ORDER = ["resumes", "app_config", "scrape_runs", "jobs", "hiring_posts", "reminders", "schedules", "tailored_docs"]
+TABLE_ORDER = ["resumes", "app_config", "scrape_runs", "jobs", "hiring_posts", "reminders", "schedules", "tailored_docs", "users", "user_sessions"]
 
 JOB_COLUMNS = [name for name, _ in TABLES["jobs"]]
 # Max lengths of the jobs VARCHAR columns (values are truncated before insert).
@@ -212,6 +232,7 @@ INDEXES = {
     "reminders": [("idx_reminders_due", "is_done, due_at")],
     "schedules": [("idx_schedules_due", "enabled, next_run_at")],
     "tailored_docs": [("idx_tailored_job", "job_id, updated_at")],
+    "user_sessions": [("idx_sessions_user", "user_id, expires_at")],
 }
 
 

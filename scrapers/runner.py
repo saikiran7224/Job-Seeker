@@ -79,7 +79,7 @@ def split_quotas(total, n_sources):
     return [base + (1 if i < rem else 0) for i in range(n)]
 
 
-async def run_scrape(engine, params, on_status=None, stop_event=None, dry_run=False, launch=None):
+async def run_scrape(engine, params, on_status=None, stop_event=None, dry_run=False, launch=None, profile_dir=None):
     """Run every selected source. Returns a summary dict (also stored in scrape_runs)."""
     from playwright.async_api import async_playwright
 
@@ -105,7 +105,7 @@ async def run_scrape(engine, params, on_status=None, stop_event=None, dry_run=Fa
             pages = {}
             try:
                 if needs_browser:
-                    context, first_page = await launch(playwright)
+                    context, first_page = await (launch(playwright) if launch is not None else launch_context(playwright, profile_dir=profile_dir))
                     first_assigned = False
                     for src in params["sources"]:
                         if src in API_ONLY_SOURCES:
@@ -213,7 +213,7 @@ def resolve_posts_params(engine, overrides=None):
     return params
 
 
-async def run_posts_scrape(engine, params, on_status=None, stop_event=None, dry_run=False, launch=None):
+async def run_posts_scrape(engine, params, on_status=None, stop_event=None, dry_run=False, launch=None, profile_dir=None):
     """Collect LinkedIn hiring posts. Returns a summary dict (also stored in scrape_runs, run_type 'posts')."""
     from playwright.async_api import async_playwright
 
@@ -235,7 +235,7 @@ async def run_posts_scrape(engine, params, on_status=None, stop_event=None, dry_
     status, error = "COMPLETED", None
     try:
         async with async_playwright() as playwright:
-            context, page = await launch(playwright)
+            context, page = await (launch(playwright) if launch is not None else launch_context(playwright, profile_dir=profile_dir))
             try:
                 await linkedin_posts.scrape(page, ctx, params["queries"], params["total"])
             finally:

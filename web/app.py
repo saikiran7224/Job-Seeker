@@ -26,15 +26,16 @@ import sys
 import threading
 import time
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from datetime import date, datetime
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 from apply import assistant
-from core import analytics, browser, contacts, db, notifications, pipeline, portfolio, resume_parser, scheduler, storage, tailoring
+from core import analytics, auth, browser, contacts, db, notifications, pipeline, portfolio, resume_parser, scheduler, storage, tailoring
 from scrapers import runner
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -54,11 +55,12 @@ class ScrapeManager:
     a time (a scrape OR the sign-in browser): the persistent profile allows one browser.
     """
 
-    def __init__(self, run_func=None, keep_events=500, login_func=None, posts_func=None, apply_func=None):
+    def __init__(self, run_func=None, keep_events=500, login_func=None, posts_func=None, apply_func=None, profile_dir=None):
         self.run_func = run_func or runner.run_scrape
         self.posts_func = posts_func or runner.run_posts_scrape
         self.login_func = login_func or browser.open_sign_in_browser
         self.apply_func = apply_func
+        self.profile_dir = profile_dir
         self.apply_bridge = None
         self.browser_open = False
         self.keep_events = keep_events
@@ -187,7 +189,10 @@ class ScrapeManager:
     def _worker(self, engine, params, func=None):
         func = func or self.run_func
         try:
-            self._run_in_new_loop(lambda: func(engine, params, on_status=self.push, stop_event=self.stop_event))
+            kwargs = {"on_status": self.push, "stop_event": self.stop_event}
+            if self.profile_dir and "profile_dir" in inspect.signature(func).parameters:
+                kwargs["profile_dir"] = self.profile_dir
+            self._run_in_new_loop(lambda: func(engine, params, **kwargs))
         except Exception as exc:  # noqa: BLE001 - surfaced to the UI
             self.push("run_finished", f"Run failed: {exc}", status="FAILED")
         finally:
@@ -199,7 +204,7 @@ class ScrapeManager:
             from playwright.async_api import async_playwright
 
             async with async_playwright() as playwright:
-                context, page = await browser.launch_context(playwright)
+                context, page = await browser.launch_context(playwright, profile_dir=self.profile_dir)
                 try:
                     return await assistant.run(page, engine, jobs, profile, auto_submit=auto_submit, bridge=bridge)
                 finally:
@@ -236,8 +241,11 @@ class ScrapeManager:
     def _login_worker(self, sources=None):
         try:
             kwargs = {"on_status": self.push}
-            if sources and "sources" in inspect.signature(self.login_func).parameters:
+            sig_params = inspect.signature(self.login_func).parameters
+            if sources and "sources" in sig_params:
                 kwargs["sources"] = sources
+            if self.profile_dir and "profile_dir" in sig_params:
+                kwargs["profile_dir"] = self.profile_dir
             self._run_in_new_loop(lambda: self.login_func(**kwargs))
         except Exception as exc:  # noqa: BLE001 - surfaced to the UI
             self.push("error", f"Could not open the sign-in browser: {exc}")
@@ -481,16 +489,31 @@ class BrowserLoginRequest(BaseModel):
     sources: list[str] | None = None
 
 
+class AuthRegisterRequest(BaseModel):
+    username: str
+    email: str
+    password: str
+    display_name: str = ""
+
+
+class AuthLoginRequest(BaseModel):
+    login: str
+    password: str
+
+
 # ============================================================
 # APP
 # ============================================================
 
-def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False):
+def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False, require_auth=True):
     mgr = manager or ScrapeManager()
     engine_lock = threading.Lock()
     state_holder = {"engine": None}
+    scope_lock = threading.Lock()
+    user_scopes = {}
+    _scope_var: ContextVar = ContextVar("job_seeker_scope", default=None)
 
-    def engine():
+    def primary_engine():
         with engine_lock:
             if state_holder["engine"] is None:
                 state_holder["engine"] = storage.connect(db_url)
@@ -499,7 +522,65 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
                 app.state.engine = state_holder["engine"]
         return state_holder["engine"]
 
-    search_scheduler = scheduler.SearchScheduler(engine, mgr)
+    primary_upload_dir = Path(upload_dir) if upload_dir else resume_parser.UPLOAD_DIR
+    search_scheduler = scheduler.SearchScheduler(primary_engine, mgr)
+
+    def _default_scope():
+        return {
+            "engine": primary_engine(),
+            "manager": mgr,
+            "upload_dir": primary_upload_dir,
+            "profile_dir": None,
+            "scheduler": search_scheduler,
+        }
+
+    def _scope_for_user(user):
+        if not user or user.get("is_owner") or not user.get("db_path"):
+            return _default_scope()
+        uid = user["id"]
+        with scope_lock:
+            if uid not in user_scopes:
+                u_eng = storage.connect(f"sqlite:///{Path(user['db_path']).as_posix()}", seed=False)
+                u_prof = Path(user["profile_dir"]) if user.get("profile_dir") else None
+                u_mgr = ScrapeManager(profile_dir=u_prof)
+                u_sched = scheduler.SearchScheduler(lambda e=u_eng: e, u_mgr)
+                if start_scheduler:
+                    u_sched.start()
+                user_scopes[uid] = {
+                    "engine": u_eng,
+                    "manager": u_mgr,
+                    "upload_dir": Path(user["upload_dir"]),
+                    "profile_dir": u_prof,
+                    "scheduler": u_sched,
+                }
+            return user_scopes[uid]
+
+    def engine():
+        scope = _scope_var.get()
+        return scope["engine"] if scope is not None else primary_engine()
+
+    def current_manager():
+        scope = _scope_var.get()
+        return scope["manager"] if scope is not None else mgr
+
+    def current_upload_dir():
+        scope = _scope_var.get()
+        return scope["upload_dir"] if scope is not None else primary_upload_dir
+
+    def current_profile_dir():
+        scope = _scope_var.get()
+        return scope["profile_dir"] if scope is not None else None
+
+    async def _bind_auth_scope(request: Request):
+        path = request.url.path
+        if not path.startswith("/api/") or path.startswith("/api/auth/") or not require_auth:
+            _scope_var.set(_default_scope())
+            return
+        token = request.cookies.get(auth.COOKIE_NAME)
+        user = auth.get_user_by_token(primary_engine(), token)
+        if not user:
+            raise HTTPException(401, "Authentication required")
+        _scope_var.set(_scope_for_user(user))
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -509,17 +590,72 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
             yield
         finally:
             search_scheduler.stop()
+            for sc in list(user_scopes.values()):
+                try:
+                    sc["scheduler"].stop()
+                except Exception:  # noqa: BLE001
+                    pass
 
-    app = FastAPI(title="Job Seeker Workspace", lifespan=lifespan)
+    app = FastAPI(title="Job Seeker Workspace", lifespan=lifespan, dependencies=[Depends(_bind_auth_scope)])
     app.state.engine = None
     app.state.manager = mgr
     app.state.scheduler = search_scheduler
-    app.state.upload_dir = Path(upload_dir) if upload_dir else resume_parser.UPLOAD_DIR
+    app.state.upload_dir = primary_upload_dir
 
-    # ---------------------------------------------------------------- pages
+    # ---------------------------------------------------------------- authentication & pages
     @app.get("/", include_in_schema=False)
     def index():
         return FileResponse(STATIC_DIR / "index.html")
+
+    @app.get("/api/auth/status")
+    def auth_status(request: Request):
+        eng = primary_engine()
+        token = request.cookies.get(auth.COOKIE_NAME)
+        user = auth.get_user_by_token(eng, token) if require_auth else (auth.get_user_by_token(eng, token) or {
+            "id": 0, "username": "local", "display_name": "Local Workspace", "is_owner": True
+        })
+        return {
+            "authenticated": bool(user) if require_auth else True,
+            "require_auth": require_auth,
+            "user": user,
+            "has_users": auth.has_users(eng),
+            "has_existing_data": auth.has_existing_workspace_data(eng),
+        }
+
+    @app.post("/api/auth/register")
+    def auth_register(body: AuthRegisterRequest):
+        eng = primary_engine()
+        try:
+            user = auth.register_user(
+                eng, body.username, body.email, body.password, body.display_name,
+                users_root=auth.default_users_root(eng, upload_root=upload_dir),
+            )
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        token = auth.create_session(eng, user["id"])
+        resp = JSONResponse({"user": user})
+        resp.set_cookie(auth.COOKIE_NAME, token, httponly=True, samesite="lax", max_age=30 * 86400)
+        return resp
+
+    @app.post("/api/auth/login")
+    def auth_login(body: AuthLoginRequest):
+        eng = primary_engine()
+        user = auth.authenticate_user(eng, body.login, body.password)
+        if not user:
+            raise HTTPException(401, "Invalid username/email or password")
+        token = auth.create_session(eng, user["id"])
+        resp = JSONResponse({"user": user})
+        resp.set_cookie(auth.COOKIE_NAME, token, httponly=True, samesite="lax", max_age=30 * 86400)
+        return resp
+
+    @app.post("/api/auth/logout")
+    def auth_logout(request: Request):
+        token = request.cookies.get(auth.COOKIE_NAME)
+        if token:
+            auth.delete_session(primary_engine(), token)
+        resp = JSONResponse({"logged_out": True})
+        resp.delete_cookie(auth.COOKIE_NAME)
+        return resp
 
     # ---------------------------------------------------------------- jobs
     @app.get("/api/jobs")
@@ -615,7 +751,7 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
             raise HTTPException(400, "Please upload a PDF file")
         if len(data) > MAX_UPLOAD_BYTES:
             raise HTTPException(400, "PDF is larger than 10 MB")
-        path = resume_parser.save_upload(data, file.filename, app.state.upload_dir)
+        path = resume_parser.save_upload(data, file.filename, current_upload_dir())
         try:
             parsed = resume_parser.parse_resume(path)
         except Exception as exc:  # noqa: BLE001 - unreadable PDF
@@ -668,7 +804,7 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
         eng = engine()
         try:
             params = runner.resolve_params(eng, request.model_dump())
-            app.state.manager.start(eng, params)
+            current_manager().start(eng, params)
         except ValueError as exc:
             raise HTTPException(400, str(exc))
         except RuntimeError as exc:
@@ -677,9 +813,10 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
 
     @app.post("/api/scrape/stop")
     def stop_scrape():
-        if not app.state.manager.status()["running"]:
+        m = current_manager()
+        if not m.status()["running"]:
             return {"stopping": False}
-        app.state.manager.stop()
+        m.stop()
         return {"stopping": True}
 
     @app.post("/api/browser/login")
@@ -688,24 +825,24 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
         sources = (body.sources if body and body.sources is not None
                    else (storage.get_config(eng, "search", {}) or {}).get("sources"))
         try:
-            app.state.manager.open_sign_in(sources=sources)
+            current_manager().open_sign_in(sources=sources)
         except RuntimeError as exc:
             raise HTTPException(409, str(exc))
         return {"opened": True}
 
     @app.get("/api/browser/status")
     def browser_status():
-        return {"sessions": browser.account_session_status()}
+        return {"sessions": browser.account_session_status(profile_dir=current_profile_dir())}
 
     @app.get("/api/scrape/status")
     def scrape_status():
-        return app.state.manager.status()
+        return current_manager().status()
 
     @app.get("/api/scrape/events")
     async def scrape_events(request: Request, after: int = 0, once: bool = False):
         """Server-Sent Events: each scraper event as JSON; `once=1` returns what is buffered and closes."""
         last = int(request.headers.get("last-event-id") or after)
-        manager = app.state.manager
+        manager = current_manager()
 
         async def stream():
             nonlocal last
@@ -768,7 +905,7 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
         eng = engine()
         try:
             params = runner.resolve_posts_params(eng, request.model_dump())
-            app.state.manager.start(eng, params, kind="posts")
+            current_manager().start(eng, params, kind="posts")
         except ValueError as exc:
             raise HTTPException(400, str(exc))
         except RuntimeError as exc:
@@ -1006,7 +1143,7 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
     @app.post("/api/schedules/{schedule_id}/run")
     def run_schedule_now(schedule_id: int):
         try:
-            sched, params = scheduler.trigger_schedule(engine(), app.state.manager, schedule_id)
+            sched, params = scheduler.trigger_schedule(engine(), current_manager(), schedule_id)
         except ValueError as exc:
             raise HTTPException(400, str(exc))
         except RuntimeError as exc:
@@ -1040,7 +1177,7 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
         if not jobs:
             raise HTTPException(400, "No eligible jobs selected for the application assistant")
         try:
-            app.state.manager.start_apply(eng, jobs, profile, auto_submit=body.auto_submit)
+            current_manager().start_apply(eng, jobs, profile, auto_submit=body.auto_submit)
         except RuntimeError as exc:
             raise HTTPException(409, str(exc))
         return {"started": True, "count": len(jobs), "job_ids": [j["id"] for j in jobs]}
@@ -1048,22 +1185,23 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
     @app.post("/api/apply/respond")
     def respond_apply_assistant(body: ApplyRespondRequest):
         try:
-            app.state.manager.respond_apply(body.model_dump())
+            current_manager().respond_apply(body.model_dump())
         except RuntimeError as exc:
             raise HTTPException(409, str(exc))
         return {"accepted": True}
 
     @app.post("/api/apply/stop")
     def stop_apply_assistant():
-        st = app.state.manager.status()
+        m = current_manager()
+        st = m.status()
         if not st["running"] or st.get("kind") != "apply":
             return {"stopping": False}
-        app.state.manager.stop()
+        m.stop()
         return {"stopping": True}
 
     @app.get("/api/apply/status")
     def apply_status():
-        return app.state.manager.status()
+        return current_manager().status()
 
     # ---------------------------------------------------------------- analytics
     @app.get("/api/analytics")
