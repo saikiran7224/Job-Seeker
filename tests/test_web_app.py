@@ -39,7 +39,7 @@ def client(tmp_path, monkeypatch):
 
 def test_index_serves_ui(client):
     res = client.get("/")
-    assert res.status_code == 200 and "JobHunt" in res.text
+    assert res.status_code == 200 and "Job Seeker" in res.text
     for text in ("Setup &amp; Resume", "History", "Find Jobs", "More options", "Export Excel", "Advanced Settings"):
         assert text in res.text
     assert "Candidate" not in res.text                                  # Step 2 form is not in the UI

@@ -13,7 +13,7 @@ from apply import assistant
 from conftest import JAVA_SKILLS, make_job
 from core import analytics, pipeline, scheduler, storage, tailoring
 from core.matcher import MatchRules
-from scrapers import ScrapeContext, SearchOptions, foundit, indeed, remotive, runner
+from scrapers import ScrapeContext, SearchOptions, foundit, indeed, remotive, runner, unstop
 from test_web_app import fake_run
 from web.app import ScrapeManager, _wait_for_thread, create_app
 
@@ -119,7 +119,7 @@ def test_remotive_api_scraper_saves_and_filters(engine):
 
 
 def test_runner_supports_new_sources(engine, monkeypatch):
-    assert {"linkedin", "naukri", "google", "indeed", "foundit", "remotive"} <= set(runner.SOURCES)
+    assert {"linkedin", "naukri", "google", "indeed", "foundit", "unstop", "remotive"} <= set(runner.SOURCES)
     # Remotive-only run should not invoke Playwright at all
     storage.seed_defaults(engine)
     storage.set_config(engine, "skills", JAVA_SKILLS)
@@ -135,6 +135,83 @@ def test_runner_supports_new_sources(engine, monkeypatch):
         "total": 5, "days": 1, "exp": 2, "location": "Remote",
     }))
     assert summary["status"] == "COMPLETED" and summary["by_source"] == {"remotive": 0}
+
+
+def test_unstop_helpers_and_concurrent_multi_tab_scrape(engine, monkeypatch):
+    import asyncio
+    storage.seed_defaults(engine)
+    storage.set_config(engine, "skills", JAVA_SKILLS)
+
+    ctx = ScrapeContext(engine=engine, opts=SearchOptions(days=3, exp=2),
+                        rules=MatchRules(skills=JAVA_SKILLS), seen=storage.SeenCache())
+    assert "searchTerm=Java+Developer" in unstop.search_url("Java Developer", ctx.opts, page_number=2)
+    card = unstop.parse_api_item({
+        "id": 99,
+        "title": "Java Backend Engineer",
+        "seo_url": "jobs/java-backend-99",
+        "organisation": {"name": "UnstopCorp"},
+        "job_detail": {"locations": ["Bengaluru"], "min_experience": 0, "max_experience": 2},
+        "required_skills": [{"skill_name": "Java"}, {"skill_name": "Spring Boot"}],
+        "details": "<p>Build Java microservices.</p>",
+    })
+    assert card["job_url"] == "https://unstop.com/jobs/java-backend-99"
+    assert unstop.card_skip_reason(ctx, card) is None
+    assert unstop.card_skip_reason(ctx, {**card, "title": "Senior Java Engineer"}) is not None
+
+    # Concurrent multi-tab launch: 3 browser sources -> 3 separate page objects & all 3 run
+    class FakePage:
+        def __init__(self, idx):
+            self.idx = idx
+
+    class FakeCtx:
+        def __init__(self):
+            self.pages = [FakePage(0)]
+            self.closed = False
+
+        async def new_page(self):
+            p = FakePage(len(self.pages))
+            self.pages.append(p)
+            return p
+
+        async def close(self):
+            self.closed = True
+
+    fake_ctx = FakeCtx()
+
+    async def fake_launch(_pw):
+        return fake_ctx, fake_ctx.pages[0]
+
+    seen_pages = {}
+
+    async def make_stub(name):
+        async def _stub(page, run_ctx, queries, quota):
+            seen_pages.setdefault(name, []).append(page.idx)
+            if name == "naukri":
+                # Simulate saving up to quota
+                for i in range(quota):
+                    run_ctx.save(make_job(job_url=f"https://naukri/{len(seen_pages[name])}/{i}", source="naukri"))
+                return quota
+            if name == "unstop":
+                run_ctx.save(make_job(job_url="https://unstop/1", source="unstop"))
+                return 1
+            return 0
+        return _stub
+
+    async def _run():
+        monkeypatch.setattr("scrapers.linkedin.scrape", await make_stub("linkedin"))
+        monkeypatch.setattr("scrapers.naukri.scrape", await make_stub("naukri"))
+        monkeypatch.setattr("scrapers.unstop.scrape", await make_stub("unstop"))
+        return await runner.run_scrape(engine, {
+            "sources": ["linkedin", "naukri", "unstop"],
+            "queries": ["Java Developer"],
+            "total": 6, "days": 1, "exp": 2, "location": "India",
+        }, launch=fake_launch)
+
+    summary = asyncio.run(_run())
+    assert len(fake_ctx.pages) == 3 and fake_ctx.closed is True
+    assert set(seen_pages) == {"linkedin", "naukri", "unstop"}
+    assert len({idxs[0] for idxs in seen_pages.values()}) == 3
+    assert summary["saved"] == 6 and summary["by_source"]["naukri"] == 5 and summary["by_source"]["unstop"] == 1
 
 
 # ============================================================
@@ -314,7 +391,7 @@ def test_analytics_endpoint_and_ui_elements(client):
     html = client.get("/").text
     assert "Candidate" not in html
     for marker in ('data-tab="pipeline"', 'data-tab="schedules"', 'data-tab="analytics"',
-                   'value="indeed"', 'value="foundit"', 'value="remotive"',
+                   'value="indeed"', 'value="foundit"', 'value="unstop"', 'value="remotive"',
                    'id="applyModal"', 'id="remModal"', 'id="dTailor"', 'id="signInAccounts"'):
         assert marker in html
 
@@ -322,11 +399,12 @@ def test_analytics_endpoint_and_ui_elements(client):
 def test_browser_accounts_follow_search_preferences(client, monkeypatch, tmp_path):
     from core import browser
 
-    pages = browser.sign_in_pages_for_sources(["linkedin", "indeed", "foundit", "google", "remotive"])
-    assert list(pages) == ["LinkedIn", "Indeed", "Foundit", "Google Jobs"]
+    pages = browser.sign_in_pages_for_sources(["linkedin", "indeed", "foundit", "google", "unstop", "remotive"])
+    assert list(pages) == ["LinkedIn", "Indeed", "Foundit", "Google Jobs", "Unstop"]
     assert pages["Indeed"] == "https://secure.indeed.com/auth"
     assert pages["Foundit"] == "https://www.foundit.in/rio/login"
     assert pages["Google Jobs"] == "https://accounts.google.com/"
+    assert pages["Unstop"] == "https://unstop.com/auth/login"
 
     # Native launch with custom sources uses those exact URLs
     monkeypatch.setattr(browser, "PROFILE_DIR", tmp_path / "bp")

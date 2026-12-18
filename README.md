@@ -1,4 +1,4 @@
-# JobHunt
+# Job Seeker
 
 A simple, local job-search portal. Upload your resume, click **Find Jobs**, and get fresh openings from
 **LinkedIn**, **Naukri** and **Google Jobs**, ranked against your own skills, in one clean list you can filter by date

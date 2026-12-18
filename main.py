@@ -27,7 +27,7 @@ from core import db, storage  # noqa: E402
 from scrapers.runner import (SOURCES, next_quota, resolve_params, resolve_posts_params,  # noqa: E402,F401
                              run_posts_scrape, run_scrape)
 
-APPLY_SOURCES = ["linkedin", "naukri", "google", "indeed", "foundit", "remotive"]
+APPLY_SOURCES = ["linkedin", "naukri", "google", "indeed", "foundit", "unstop", "remotive"]
 
 
 # ============================================================
@@ -254,7 +254,7 @@ def greenlet_test_dirs(prefixes=None):
 def remove_greenlet_test_binaries(prefixes=None):
     """Best effort: delete greenlet's unused compiled test extensions (*.pyd).
 
-    JobHunt never loads them, but Windows Smart App Control flags them ("Part of this app has
+    Job Seeker never loads them, but Windows Smart App Control flags them ("Part of this app has
     been blocked"). Permission errors etc. are ignored. Returns the files removed.
     """
     removed = []

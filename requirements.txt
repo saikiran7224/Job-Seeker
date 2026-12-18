@@ -1,4 +1,4 @@
-# JobHunt (Step 1): Python 3.11+
+# Job Seeker (Step 1): Python 3.11+
 # Versions below are the ones the test suite was run with.
 # After installing, also run:  python -m playwright install chromium
 

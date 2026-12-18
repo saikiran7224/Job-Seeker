@@ -463,7 +463,7 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
         finally:
             search_scheduler.stop()
 
-    app = FastAPI(title="JobHunt Workspace", lifespan=lifespan)
+    app = FastAPI(title="Job Seeker Workspace", lifespan=lifespan)
     app.state.engine = None
     app.state.manager = mgr
     app.state.scheduler = search_scheduler

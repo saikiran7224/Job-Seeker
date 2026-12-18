@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JobHunt</title>
+<title>Job Seeker</title>
 <script>
   (function () {   // apply the saved theme before first paint (no light flash in dark mode)
     var t = null; try { t = localStorage.getItem("theme"); } catch (e) {}
@@ -327,7 +327,7 @@
 <aside class="sidebar">
   <div class="h-16 px-5 flex items-center gap-3 bb">
     <span class="logo"><i data-icon="target" class="i-lg"></i></span>
-    <div class="leading-tight"><div class="tx font-extrabold text-[16px] tracking-tight">JobHunt</div>
+    <div class="leading-tight"><div class="tx font-extrabold text-[16px] tracking-tight">Job Seeker</div>
       <div class="faint text-[11.5px] font-medium">Your job search workspace</div></div>
   </div>
   <nav class="p-3 space-y-1" aria-label="Main">
@@ -357,7 +357,7 @@
 <header class="topbar">
   <div class="h-14 px-4 flex items-center gap-2.5">
     <span class="logo !w-8 !h-8"><i data-icon="target"></i></span>
-    <span class="tx font-extrabold text-[15px] tracking-tight">JobHunt</span>
+    <span class="tx font-extrabold text-[15px] tracking-tight">Job Seeker</span>
     <span class="db-pill ml-auto"><span class="dot"></span>…</span>
     <button class="theme-btn" data-theme-toggle aria-label="Switch light / dark theme"><i data-icon="moon" class="show-light"></i><i data-icon="sun" class="show-dark"></i></button>
   </div>
@@ -403,7 +403,7 @@
   <!-- First-run welcome -->
   <div id="welcome" class="hidden card p-6 sm:p-8 overflow-hidden relative">
     <div class="flex items-center gap-3"><span class="logo !w-10 !h-10"><i data-icon="sparkles" class="i-lg"></i></span>
-      <div><h2 class="tx text-lg font-extrabold tracking-tight">Welcome to JobHunt</h2>
+      <div><h2 class="tx text-lg font-extrabold tracking-tight">Welcome to Job Seeker</h2>
         <p class="mut text-[13.5px]">Find fresh jobs from LinkedIn, Naukri and Google Jobs, ranked against your resume.</p></div></div>
     <div class="grid sm:grid-cols-2 gap-3 mt-6">
       <div class="rounded-xl p-4" style="border:1px solid var(--border);background:var(--surface-2)">
@@ -427,6 +427,7 @@
           <label class="ptoggle"><input type="checkbox" class="src" value="google" checked><span>Google Jobs</span></label>
           <label class="ptoggle"><input type="checkbox" class="src" value="indeed"><span>Indeed</span></label>
           <label class="ptoggle"><input type="checkbox" class="src" value="foundit"><span>Foundit</span></label>
+          <label class="ptoggle"><input type="checkbox" class="src" value="unstop"><span>Unstop</span></label>
           <label class="ptoggle"><input type="checkbox" class="src" value="remotive"><span>Remotive</span></label>
         </div>
       </div>
@@ -480,7 +481,7 @@
           <input id="fDatePick" type="date" class="hidden field" aria-label="Pick a date">
           <select id="fSource" class="field" aria-label="Source"><option value="">All sources</option><option value="linkedin">LinkedIn</option>
             <option value="naukri">Naukri</option><option value="google">Google Jobs</option>
-            <option value="indeed">Indeed</option><option value="foundit">Foundit</option><option value="remotive">Remotive</option></select>
+            <option value="indeed">Indeed</option><option value="foundit">Foundit</option><option value="unstop">Unstop</option><option value="remotive">Remotive</option></select>
           <select id="fFit" class="field" aria-label="Fit"><option value="">Any fit</option><option value="STRONG_MATCH">Strong fit</option>
             <option value="GOOD_MATCH">Good fit</option><option value="PARTIAL_MATCH">Partial fit</option><option value="LOW_MATCH">Low fit</option></select>
           <label class="check px-1" title="Also show jobs filtered out as too senior, off-stack or weak match"><input type="checkbox" id="fAll">Include filtered-out</label>
@@ -658,6 +659,7 @@
         <label class="ptoggle"><input type="checkbox" class="schsrc" value="google" checked><span>Google Jobs</span></label>
         <label class="ptoggle"><input type="checkbox" class="schsrc" value="indeed"><span>Indeed</span></label>
         <label class="ptoggle"><input type="checkbox" class="schsrc" value="foundit"><span>Foundit</span></label>
+        <label class="ptoggle"><input type="checkbox" class="schsrc" value="unstop"><span>Unstop</span></label>
         <label class="ptoggle"><input type="checkbox" class="schsrc" value="remotive"><span>Remotive</span></label>
       </div>
     </div>
@@ -757,6 +759,7 @@
             <label class="ptoggle"><input type="checkbox" class="csrc" value="google"><span>Google Jobs</span></label>
             <label class="ptoggle"><input type="checkbox" class="csrc" value="indeed"><span>Indeed</span></label>
             <label class="ptoggle"><input type="checkbox" class="csrc" value="foundit"><span>Foundit</span></label>
+            <label class="ptoggle"><input type="checkbox" class="csrc" value="unstop"><span>Unstop</span></label>
             <label class="ptoggle"><input type="checkbox" class="csrc" value="remotive"><span>Remotive</span></label>
           </div></div>
         <label class="mt-4 flex items-start gap-2.5 cursor-pointer">
@@ -985,12 +988,12 @@ const FIT = { STRONG_MATCH: ["Strong", "t-ok", "var(--ok-solid)"], GOOD_MATCH: [
               PARTIAL_MATCH: ["Partial", "t-neu", "var(--faint)"], LOW_MATCH: ["Low", "t-neu", "var(--border-2)"] };
 const SOURCE = {
   linkedin: ["LinkedIn", "t-sky"], naukri: ["Naukri", "t-acc"], google: ["Google", "t-ok"],
-  indeed: ["Indeed", "t-vio"], foundit: ["Foundit", "t-warn"], remotive: ["Remotive", "t-ok"],
-  linkedin_posts: ["LinkedIn Posts", "t-vio"]
+  indeed: ["Indeed", "t-vio"], foundit: ["Foundit", "t-warn"], unstop: ["Unstop", "t-acc"],
+  remotive: ["Remotive", "t-ok"], linkedin_posts: ["LinkedIn Posts", "t-vio"]
 };
 const SOURCE_NAME = {
   linkedin: "LinkedIn", naukri: "Naukri", google: "Google Jobs",
-  indeed: "Indeed", foundit: "Foundit", remotive: "Remotive"
+  indeed: "Indeed", foundit: "Foundit", unstop: "Unstop", remotive: "Remotive"
 };
 const STAGE_INFO = {
   DISCOVERED: ["New", "t-neu"], SHORTLISTED: ["Shortlisted", "t-acc"], APPLIED: ["Applied", "t-sky"],
@@ -1412,12 +1415,13 @@ async function stopRun() {
 }
 $("#liveStop").onclick = stopRun;
 const ACCOUNT_SOURCES = {
-  linkedin: { label: "LinkedIn",    note: "needed", needsLogin: true },
-  naukri:   { label: "Naukri",      note: "optional", needsLogin: true },
-  google:   { label: "Google Jobs", note: "optional", needsLogin: true },
-  indeed:   { label: "Indeed",      note: "optional", needsLogin: true },
-  foundit:  { label: "Foundit",     note: "optional", needsLogin: true },
-  remotive: { label: "Remotive",    note: "API only · no login", needsLogin: false },
+  linkedin: { label: "LinkedIn",    note: "required", needsLogin: true },
+  naukri:   { label: "Naukri",      note: "required", needsLogin: true },
+  google:   { label: "Google Jobs", note: "required", needsLogin: true },
+  indeed:   { label: "Indeed",      note: "required", needsLogin: true },
+  foundit:  { label: "Foundit",     note: "required", needsLogin: true },
+  unstop:   { label: "Unstop",      note: "required", needsLogin: true },
+  remotive: { label: "Remotive",    note: "Public API · no login", needsLogin: false },
 };
 function selectedPrefSources() {
   if (!state.config) return ["linkedin", "naukri", "google"];
@@ -1430,10 +1434,10 @@ function renderBrowserAccounts(st = state.lastStatus || {}) {
   $("#signInAccounts").innerHTML = srcs.map(s => {
     const info = ACCOUNT_SOURCES[s]; if (!info) return "";
     if (!info.needsLogin) return `<span class="tag t-neu">${esc(info.label)} · ${esc(info.note)}</span>`;
-    return `<button type="button" class="btn btn-ghost btn-sm" data-login-src="${esc(s)}" ${busy ? "disabled" : ""} title="Open ${esc(info.label)} sign-in page">
-      ${icon("log-in", "i-xs")}<span>${esc(info.label)}</span><span class="faint text-[11px]">(${esc(info.note)})</span>
+    return `<button type="button" class="btn btn-soft btn-sm" data-login-src="${esc(s)}" ${busy ? "disabled" : ""} title="Open ${esc(info.label)} sign-in page">
+      ${icon("log-in", "i-xs")}<span>${esc(info.label)}</span><span class="tag t-acc !py-0 !px-1.5 !text-[10.5px]">Required</span>
     </button>`;
-  }).join("") || '<span class="faint text-[12px]">Select sources above to see account sign-ins.</span>';
+  }).join("") || '<span class="faint text-[12px]">Select sources above to require browser accounts.</span>';
   const b = $("#signInBtn");
   b.disabled = busy || !loginSrcs.length;
   const labels = loginSrcs.map(s => ACCOUNT_SOURCES[s].label);
@@ -1445,7 +1449,7 @@ function renderBrowserAccounts(st = state.lastStatus || {}) {
     ? `<span class="acc font-semibold">Browser open:</span> sign in to ${esc(labels.join(", ") || "your accounts")} in that window, then close it.`
     : st.running ? "Available when no search is running."
     : loginSrcs.length
-      ? `Based on your selected sources (${esc(labels.join(", "))}): sign in once and the browser remembers your session.`
+      ? `Required browser accounts for your selected preferences (${esc(labels.join(", "))}): sign in once and your sessions are saved.`
       : "None of your currently selected sources require a browser login.";
 }
 function updateSignIn(st) { renderBrowserAccounts(st); }

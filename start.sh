@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
 echo "============================================"
-echo "  JobHunt - One-Command Setup & Launcher"
+echo "  Job Seeker - One-Command Setup & Launcher"
 echo "============================================"
 echo ""
 
@@ -62,9 +62,9 @@ if ! venv/bin/python -c "import os; from playwright.sync_api import sync_playwri
     venv/bin/python -m playwright install chromium
 fi
 
-# 6. Launch JobHunt UI
+# 6. Launch Job Seeker UI
 echo ""
-echo "Starting JobHunt UI at http://127.0.0.1:8000 ..."
+echo "Starting Job Seeker UI at http://127.0.0.1:8000 ..."
 echo "Press Ctrl+C in this terminal to stop."
 echo ""
 exec venv/bin/python main.py ui --open

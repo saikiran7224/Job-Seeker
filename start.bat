@@ -3,7 +3,7 @@ setlocal EnableExtensions EnableDelayedExpansion
 cd /d "%~dp0"
 
 echo ============================================
-echo   JobHunt - One-Command Setup ^& Launcher
+echo   Job Seeker - One-Command Setup ^& Launcher
 echo ============================================
 echo.
 
@@ -69,7 +69,7 @@ if %errorlevel% neq 0 (
 )
 
 :: 4b. Remove unused compiled test binaries (greenlet ships *.pyd test extensions that Windows
-::     Smart App Control may warn about; JobHunt never loads them)
+::     Smart App Control may warn about; Job Seeker never loads them)
 if exist "venv\Lib\site-packages\greenlet\tests\*.pyd" del /q "venv\Lib\site-packages\greenlet\tests\*.pyd" >nul 2>nul
 
 :: 5. Install Playwright Chromium if missing
@@ -84,9 +84,9 @@ if %errorlevel% neq 0 (
     )
 )
 
-:: 6. Launch JobHunt UI
+:: 6. Launch Job Seeker UI
 echo.
-echo Starting JobHunt UI at http://127.0.0.1:8000 ...
+echo Starting Job Seeker UI at http://127.0.0.1:8000 ...
 echo Press Ctrl+C in this window to stop.
 echo.
 venv\Scripts\python.exe main.py ui --open

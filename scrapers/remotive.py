@@ -81,7 +81,7 @@ async def fetch_jobs(query, client=None):
         resp = await client.get(search_url(query), timeout=20.0)
         resp.raise_for_status()
         return resp.json().get("jobs", [])
-    async with httpx.AsyncClient(headers={"User-Agent": "JobHunt/1.0"}) as http:
+    async with httpx.AsyncClient(headers={"User-Agent": "JobSeeker/1.0"}) as http:
         resp = await http.get(search_url(query), timeout=20.0)
         resp.raise_for_status()
         return resp.json().get("jobs", [])

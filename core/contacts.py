@@ -328,7 +328,7 @@ def ocr_image_bytes(png_bytes, runner=subprocess.run, transport=None):
     """OCR a screenshot given as bytes: written to a temp PNG that is always deleted. Returns (text, note)."""
     if not ocr_available():
         return "", OCR_SKIPPED
-    handle, path = tempfile.mkstemp(prefix="jobhunt_ocr_", suffix=".png")
+    handle, path = tempfile.mkstemp(prefix="jobseeker_ocr_", suffix=".png")
     try:
         with os.fdopen(handle, "wb") as file:
             file.write(png_bytes)

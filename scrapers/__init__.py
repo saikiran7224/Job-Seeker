@@ -41,6 +41,12 @@ class ScrapeContext:
     on_status: object = None
     saved: int = 0
     filtered: int = 0
+    _user_lock: asyncio.Lock = field(default=None, init=False, repr=False)
+
+    def _lock(self):
+        if self._user_lock is None:
+            self._user_lock = asyncio.Lock()
+        return self._user_lock
 
     def stopped(self):
         return self.stop_event is not None and self.stop_event.is_set()
@@ -73,10 +79,12 @@ class ScrapeContext:
         return relevant
 
     async def wait_until_clear(self, page, site, error):
-        await wait_until_clear(page, site, error, self.on_status, self.stop_event)
+        async with self._lock():
+            await wait_until_clear(page, site, error, self.on_status, self.stop_event)
 
     async def wait_for_user(self, page, site, message, is_clear):
-        await wait_for_user(page, site, message, is_clear, self.on_status, self.stop_event)
+        async with self._lock():
+            await wait_for_user(page, site, message, is_clear, self.on_status, self.stop_event)
 
 
 async def human_pause(low=1.0, high=2.5):

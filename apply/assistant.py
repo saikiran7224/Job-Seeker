@@ -530,6 +530,7 @@ HANDLERS = {
     "ashby": apply_ats_form,
     "indeed": apply_generic,
     "foundit": apply_generic,
+    "unstop": apply_generic,
     "remotive": apply_generic,
 }
 

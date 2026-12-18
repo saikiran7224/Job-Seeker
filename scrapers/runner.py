@@ -10,12 +10,13 @@ in order with its share of --total (unused quota rolls forward), in ONE persiste
 browser context, then records COMPLETED / STOPPED / FAILED.
 """
 
+import asyncio
 import math
 
 from core import storage
 from scrapers import ScrapeContext, SearchOptions
 
-SOURCES = ("linkedin", "naukri", "google", "indeed", "foundit", "remotive")
+SOURCES = ("linkedin", "naukri", "google", "indeed", "foundit", "unstop", "remotive")
 API_ONLY_SOURCES = {"remotive"}
 
 
@@ -57,7 +58,7 @@ def resolve_params(engine, overrides=None):
 
 
 async def _run_source(source, page, ctx, queries, quota):
-    from scrapers import foundit, google_jobs, indeed, linkedin, naukri, remotive
+    from scrapers import foundit, google_jobs, indeed, linkedin, naukri, remotive, unstop
 
     module = {
         "linkedin": linkedin,
@@ -65,9 +66,17 @@ async def _run_source(source, page, ctx, queries, quota):
         "google": google_jobs,
         "indeed": indeed,
         "foundit": foundit,
+        "unstop": unstop,
         "remotive": remotive,
     }[source]
     return await module.scrape(page, ctx, queries, quota)
+
+
+def split_quotas(total, n_sources):
+    """Evenly split `total` across `n_sources` (sum == total, largest shares first)."""
+    n = max(1, int(n_sources))
+    base, rem = divmod(max(0, int(total)), n)
+    return [base + (1 if i < rem else 0) for i in range(n)]
 
 
 async def run_scrape(engine, params, on_status=None, stop_event=None, dry_run=False, launch=None):
@@ -88,31 +97,63 @@ async def run_scrape(engine, params, on_status=None, stop_event=None, dry_run=Fa
     await ctx.emit("run_started", f"Run started: target {params['total']} from {', '.join(params['sources'])} "
                                   f"({len(ctx.seen)} jobs already known)", run_id=ctx.run_id)
 
-    by_source, status, error = {}, "COMPLETED", None
+    by_source, status, error = {s: 0 for s in params["sources"]}, "COMPLETED", None
     needs_browser = any(s not in API_ONLY_SOURCES for s in params["sources"])
     try:
         async def _execute(playwright=None):
-            context = page = None
+            context = first_page = None
+            pages = {}
             try:
-                for index, source in enumerate(params["sources"]):
-                    quota = next_quota(params["total"], len(params["sources"]), index, ctx.saved)
+                if needs_browser:
+                    context, first_page = await launch(playwright)
+                    first_assigned = False
+                    for src in params["sources"]:
+                        if src in API_ONLY_SOURCES:
+                            pages[src] = None
+                        elif not first_assigned:
+                            pages[src] = first_page
+                            first_assigned = True
+                        elif hasattr(context, "new_page"):
+                            pages[src] = await context.new_page()
+                        else:
+                            pages[src] = first_page
+                else:
+                    pages = {src: None for src in params["sources"]}
+
+                async def _run_one(index, src, quota):
                     if quota <= 0 or ctx.stopped():
-                        break
-                    print(f"\n===== {source.upper()}: target {quota} relevant new job(s) =====")
-                    await ctx.emit("source_started", f"{source}: looking for {quota} relevant new job(s)",
-                                   source=source, quota=quota, saved=ctx.saved, filtered=ctx.filtered)
-                    if source not in API_ONLY_SOURCES and context is None:
-                        context, page = await launch(playwright)
+                        return 0
+                    if index > 0:
+                        await asyncio.sleep(index * 0.4)
+                    print(f"\n===== {src.upper()}: target {quota} relevant new job(s) =====")
+                    await ctx.emit("source_started", f"{src}: looking for {quota} relevant new job(s)",
+                                   source=src, quota=quota, saved=ctx.saved, filtered=ctx.filtered)
                     try:
-                        got = await _run_source(source, page if source not in API_ONLY_SOURCES else None,
-                                                ctx, params["queries"], quota)
+                        got = await _run_source(src, pages.get(src), ctx, params["queries"], quota)
                     except Exception as exc:  # noqa: BLE001 - one source failing must not stop the rest
-                        print(f"[{source}] stopped with error: {exc}")
-                        await ctx.emit("error", f"{source} stopped with error: {exc}")
+                        print(f"[{src}] stopped with error: {exc}")
+                        await ctx.emit("error", f"{src} stopped with error: {exc}")
                         got = 0
-                    by_source[source] = got
-                    await ctx.emit("source_finished", f"{source}: {got} relevant new job(s)",
-                                   source=source, saved=ctx.saved, filtered=ctx.filtered)
+                    by_source[src] = by_source.get(src, 0) + got
+                    await ctx.emit("source_finished", f"{src}: {by_source[src]} relevant new job(s)",
+                                   source=src, saved=ctx.saved, filtered=ctx.filtered)
+                    return got
+
+                # Pass 1: run all selected sources concurrently, each in its own tab
+                shares = split_quotas(params["total"], len(params["sources"]))
+                pass1 = await asyncio.gather(
+                    *(_run_one(i, src, shares[i]) for i, src in enumerate(params["sources"]))
+                )
+
+                # Pass 2: if any source hit its share and overall target isn't reached yet, roll leftover quota over
+                remaining = params["total"] - ctx.saved
+                active = [src for src, share, got in zip(params["sources"], shares, pass1)
+                          if share > 0 and got >= share]
+                if remaining > 0 and active and not ctx.stopped():
+                    extra_shares = split_quotas(remaining, len(active))
+                    await asyncio.gather(
+                        *(_run_one(i, src, extra_shares[i]) for i, src in enumerate(active))
+                    )
             finally:
                 if context:
                     await context.close()

@@ -120,6 +120,7 @@ SOURCE_SIGN_IN_PAGES = {
     "google": ("Google Jobs", "https://accounts.google.com/"),
     "indeed": ("Indeed", "https://secure.indeed.com/auth"),
     "foundit": ("Foundit", "https://www.foundit.in/rio/login"),
+    "unstop": ("Unstop", "https://unstop.com/auth/login"),
 }
 
 
