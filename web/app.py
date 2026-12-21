@@ -501,6 +501,16 @@ class AuthLoginRequest(BaseModel):
     password: str
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+
+class ResetPasswordRequest(BaseModel):
+    email: str
+    otp: str
+    new_password: str
+
+
 # ============================================================
 # APP
 # ============================================================
@@ -656,6 +666,25 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
         resp = JSONResponse({"logged_out": True})
         resp.delete_cookie(auth.COOKIE_NAME)
         return resp
+
+    @app.post("/api/auth/forgot-password")
+    def auth_forgot_password(body: ForgotPasswordRequest):
+        eng = primary_engine()
+        try:
+            return auth.request_password_reset(eng, body.email)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        except RuntimeError as exc:
+            raise HTTPException(502, str(exc))
+
+    @app.post("/api/auth/reset-password")
+    def auth_reset_password(body: ResetPasswordRequest):
+        eng = primary_engine()
+        try:
+            auth.reset_password_with_otp(eng, body.email, body.otp, body.new_password)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        return {"reset": True, "message": "Password reset successfully. You can now sign in."}
 
     # ---------------------------------------------------------------- jobs
     @app.get("/api/jobs")

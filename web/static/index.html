@@ -445,6 +445,12 @@
   .anim-card.on { border-color:var(--accent); background:var(--accent-soft); box-shadow:0 0 0 2px var(--ring); }
   .anim-dots { display:flex; gap:3px; flex-shrink:0; }
   .anim-dots i { width:7px; height:7px; border-radius:99px; display:block; }
+  .pw-wrap { position:relative; }
+  .pw-wrap .field { padding-right:38px; }
+  .pw-toggle { position:absolute; right:6px; top:50%; transform:translateY(-50%); width:28px; height:28px;
+               display:inline-flex; align-items:center; justify-content:center; border-radius:7px;
+               color:var(--muted); transition:color .15s, background .15s; cursor:pointer; }
+  .pw-toggle:hover { color:var(--text); background:var(--surface-3); }
 </style>
 </head>
 <body data-theme-tab="jobs">
@@ -492,8 +498,16 @@
     <form id="authLoginForm" class="space-y-3">
       <label class="block"><span class="lbl">Username or Email</span>
         <input id="alLogin" class="field w-full" autocomplete="username" placeholder="username or you@example.com" required></label>
-      <label class="block"><span class="lbl">Password</span>
-        <input id="alPass" type="password" class="field w-full" autocomplete="current-password" placeholder="Enter your password" required></label>
+      <div class="block">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="lbl !mb-0">Password</span>
+          <button type="button" id="forgotPassLink" class="link-btn">Forgot password?</button>
+        </div>
+        <div class="pw-wrap">
+          <input id="alPass" type="password" class="field w-full" autocomplete="current-password" placeholder="Enter your password" required>
+          <button type="button" class="pw-toggle" data-pw-toggle="alPass" title="Show / hide password" aria-label="Show password"><i data-icon="eye"></i></button>
+        </div>
+      </div>
       <button type="submit" id="alSubmit" class="btn btn-primary w-full justify-center">
         <i data-icon="log-in"></i><span>Sign In to Workspace</span>
       </button>
@@ -508,11 +522,43 @@
         <label class="block"><span class="lbl">Email</span>
           <input id="arEmail" type="email" class="field w-full" autocomplete="email" placeholder="you@example.com" required></label>
       </div>
-      <label class="block"><span class="lbl">Password (min 6 characters)</span>
-        <input id="arPass" type="password" class="field w-full" autocomplete="new-password" placeholder="Choose a strong password" required></label>
+      <div class="block">
+        <span class="lbl">Password (min 6 characters)</span>
+        <div class="pw-wrap">
+          <input id="arPass" type="password" class="field w-full" autocomplete="new-password" placeholder="Choose a strong password" required>
+          <button type="button" class="pw-toggle" data-pw-toggle="arPass" title="Show / hide password" aria-label="Show password"><i data-icon="eye"></i></button>
+        </div>
+      </div>
       <button type="submit" id="arSubmit" class="btn btn-primary w-full justify-center">
         <i data-icon="user"></i><span id="arBtnLabel">Create Private Account</span>
       </button>
+    </form>
+
+    <form id="authForgotForm" class="hidden space-y-3">
+      <div id="afSentNote" class="hidden note text-[12.5px] leading-relaxed"></div>
+      <label class="block"><span class="lbl">Registered Email or Username</span>
+        <div class="flex gap-2">
+          <input id="afEmail" class="field flex-1" autocomplete="email" placeholder="you@example.com" required>
+          <button type="button" id="afSendBtn" class="btn btn-soft btn-sm shrink-0">Send OTP</button>
+        </div>
+      </label>
+      <div id="afStep2" class="hidden space-y-3 pt-1">
+        <label class="block"><span class="lbl">6-Digit OTP Code</span>
+          <input id="afOtp" class="field w-full mono" maxlength="6" inputmode="numeric" placeholder="123456"></label>
+        <div class="block">
+          <span class="lbl">New Password (min 6 characters)</span>
+          <div class="pw-wrap">
+            <input id="afNewPass" type="password" class="field w-full" autocomplete="new-password" placeholder="Enter new password">
+            <button type="button" class="pw-toggle" data-pw-toggle="afNewPass" title="Show / hide password" aria-label="Show password"><i data-icon="eye"></i></button>
+          </div>
+        </div>
+        <button type="submit" id="afResetBtn" class="btn btn-primary w-full justify-center">
+          <i data-icon="check"></i><span>Verify OTP &amp; Reset Password</span>
+        </button>
+      </div>
+      <div class="flex justify-center pt-1">
+        <button type="button" id="afBackBtn" class="link-btn">Back to Sign In</button>
+      </div>
     </form>
   </div>
 </div>
@@ -1360,6 +1406,7 @@ const ICONS = {
   inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
   calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  "eye-off": '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>',
   plus: '<path d="M5 12h14M12 5v14"/>',
   refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
   terminal: '<path d="m4 17 6-6-6-6"/><path d="M12 19h8"/>',
@@ -3773,12 +3820,62 @@ async function applySearchDefaults() {
 let authMode = "login";
 function setAuthMode(mode) {
   authMode = mode;
-  syncSeg("#authModeSeg", mode);
+  syncSeg("#authModeSeg", mode === "forgot" ? "login" : mode);
   $("#authLoginForm").classList.toggle("hidden", mode !== "login");
   $("#authRegForm").classList.toggle("hidden", mode !== "register");
+  $("#authForgotForm").classList.toggle("hidden", mode !== "forgot");
   $("#authError").classList.add("hidden");
 }
 bindSeg("#authModeSeg", setAuthMode);
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-pw-toggle]");
+  if (!btn) return;
+  const inp = $(`#${btn.dataset.pwToggle}`);
+  if (!inp) return;
+  const show = inp.type === "password";
+  inp.type = show ? "text" : "password";
+  btn.innerHTML = icon(show ? "eye-off" : "eye");
+  btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+});
+$("#forgotPassLink").onclick = () => {
+  setAuthMode("forgot");
+  $("#afSentNote").classList.add("hidden");
+  $("#afStep2").classList.add("hidden");
+  $("#afEmail").value = $("#alLogin").value.trim();
+};
+$("#afBackBtn").onclick = () => setAuthMode("login");
+$("#afSendBtn").onclick = async () => {
+  $("#authError").classList.add("hidden");
+  const email = $("#afEmail").value.trim();
+  if (!email) { $("#authError").textContent = "Enter your registered email or username"; $("#authError").classList.remove("hidden"); return; }
+  const btn = $("#afSendBtn"), prev = btn.textContent;
+  btn.disabled = true; btn.textContent = "Sending…";
+  try {
+    const res = await api("/api/auth/forgot-password", jsonOpts("POST", { email }));
+    const note = $("#afSentNote");
+    note.innerHTML = res.delivery === "email"
+      ? `OTP sent to <b>${esc(res.masked_email)}</b>. Enter the 6-digit code below (valid 10 minutes).`
+      : `SMTP email is not configured in <code>.env</code> yet — check your server terminal for the 6-digit OTP for <b>${esc(res.masked_email)}</b> (valid 10 min).`;
+    note.classList.remove("hidden");
+    $("#afStep2").classList.remove("hidden");
+    toast("OTP generated");
+  } catch (err) { $("#authError").textContent = err.message; $("#authError").classList.remove("hidden"); }
+  finally { btn.disabled = false; btn.textContent = prev; }
+};
+$("#authForgotForm").onsubmit = async (e) => {
+  e.preventDefault(); $("#authError").classList.add("hidden");
+  try {
+    await api("/api/auth/reset-password", jsonOpts("POST", {
+      email: $("#afEmail").value.trim(),
+      otp: $("#afOtp").value.trim(),
+      new_password: $("#afNewPass").value,
+    }));
+    $("#afOtp").value = ""; $("#afNewPass").value = "";
+    $("#alLogin").value = $("#afEmail").value.trim();
+    setAuthMode("login");
+    toast("Password reset! Sign in with your new password");
+  } catch (err) { $("#authError").textContent = err.message; $("#authError").classList.remove("hidden"); }
+};
 
 function setShellVisible(show) {
   $(".sidebar").classList.toggle("hidden", !show);

@@ -94,3 +94,64 @@ def test_auth_protects_routes_preserves_owner_data_and_isolates_users(tmp_path, 
         assert anon.post("/api/auth/register", json={"username": "saikiran", "email": "new@example.com", "password": "password123"}).status_code == 400
         assert anon.post("/api/auth/register", json={"username": "newu", "email": "sai@example.com", "password": "password123"}).status_code == 400
         assert anon.post("/api/auth/register", json={"username": "newu", "email": "u@example.com", "password": "123"}).status_code == 400
+
+
+def test_forgot_password_otp_email_reset_and_session_revocation(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "PROFILE_FILE", tmp_path / "no_profile.json")
+    db_url = f"sqlite:///{(tmp_path / 'fp.db').as_posix()}"
+    storage.connect(db_url, seed=False)
+    app = create_app(db_url=db_url, upload_dir=tmp_path / "uploads", require_auth=True)
+
+    sent_emails = []
+
+    def fake_send_otp(to_email, otp_code, display_name=""):
+        sent_emails.append((to_email, otp_code, display_name))
+        return "email"
+
+    monkeypatch.setattr(auth, "send_otp_email", fake_send_otp)
+
+    with TestClient(app) as client, TestClient(app) as other_session:
+        reg = client.post("/api/auth/register", json={
+            "username": "alice", "email": "alice@example.com",
+            "password": "oldpassword123", "display_name": "Alice",
+        })
+        assert reg.status_code == 200
+        assert client.get("/api/jobs").status_code == 200
+
+        # Unknown email fails
+        assert other_session.post("/api/auth/forgot-password", json={"email": "nobody@example.com"}).status_code == 400
+
+        # Valid OTP request delivers 6-digit OTP to registered email (not leaked in HTTP response)
+        req = other_session.post("/api/auth/forgot-password", json={"email": "alice@example.com"})
+        assert req.status_code == 200
+        body = req.json()
+        assert body["sent"] is True and body["delivery"] == "email" and body["masked_email"] == "a***e@example.com"
+        assert len(sent_emails) == 1
+        to_addr, otp_code, _ = sent_emails[0]
+        assert to_addr == "alice@example.com" and otp_code.isdigit() and len(otp_code) == 6
+        assert otp_code not in req.text
+
+        # Too many wrong OTP attempts lock out that OTP
+        for _ in range(5):
+            assert other_session.post("/api/auth/reset-password", json={
+                "email": "alice@example.com", "otp": "000000", "new_password": "newpassword123",
+            }).status_code == 400
+        assert other_session.post("/api/auth/reset-password", json={
+            "email": "alice@example.com", "otp": otp_code, "new_password": "newpassword123",
+        }).status_code == 400
+
+        # Fresh OTP succeeds, revokes existing sessions, and logs in with new password
+        other_session.post("/api/auth/forgot-password", json={"email": "alice"})
+        otp2 = sent_emails[-1][1]
+        res = other_session.post("/api/auth/reset-password", json={
+            "email": "alice@example.com", "otp": otp2, "new_password": "newpassword999",
+        })
+        assert res.status_code == 200 and res.json()["reset"] is True
+        assert client.get("/api/jobs").status_code == 401
+        assert client.post("/api/auth/login", json={"login": "alice", "password": "oldpassword123"}).status_code == 401
+        assert client.post("/api/auth/login", json={"login": "alice", "password": "newpassword999"}).status_code == 200
+
+        html = client.get("/").text
+        for marker in ('id="forgotPassLink"', 'id="authForgotForm"', 'id="afOtp"',
+                       'id="afNewPass"', 'data-pw-toggle="alPass"', 'data-pw-toggle="arPass"', 'data-pw-toggle="afNewPass"'):
+            assert marker in html

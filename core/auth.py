@@ -2,9 +2,12 @@
 
 import hashlib
 import hmac
+import os
 import re
 import secrets
+import smtplib
 from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
 from pathlib import Path
 
 from core import db, storage
@@ -198,3 +201,130 @@ def delete_session(primary_engine, raw_token):
         return
     with primary_engine.transaction() as tx:
         tx.execute("DELETE FROM user_sessions WHERE token_hash = ?", (_token_hash(raw_token),))
+
+
+def _otp_hash(user_id, otp):
+    return _token_hash(f"reset:{user_id}:{str(otp or '').strip()}")
+
+
+def _mask_email(email):
+    email = str(email or "")
+    if "@" not in email:
+        return email
+    local, dom = email.split("@", 1)
+    if len(local) <= 2:
+        return f"{local[:1]}***@{dom}"
+    return f"{local[0]}***{local[-1]}@{dom}"
+
+
+def send_otp_email(to_email, otp_code, display_name=""):
+    """Send a 6-digit password reset OTP using SMTP_* env/.env settings.
+
+    Returns 'email' if dispatched over SMTP, or 'console' when SMTP isn't configured locally.
+    """
+    db.load_env_file()
+    host = (os.environ.get("SMTP_HOST") or "").strip()
+    user = (os.environ.get("SMTP_USER") or "").strip()
+    password = (os.environ.get("SMTP_PASS") or "").strip()
+    if not (host and user and password):
+        print(f"\n[auth] Password reset OTP for {to_email}: {otp_code} (valid 10 minutes)\n", flush=True)
+        return "console"
+
+    port = int(os.environ.get("SMTP_PORT") or "587")
+    sender = (os.environ.get("SMTP_FROM") or user).strip()
+    msg = EmailMessage()
+    msg["Subject"] = "Job Seeker — Your Password Reset OTP"
+    msg["From"] = sender
+    msg["To"] = to_email
+    greeting = f"Hi {display_name}," if display_name else "Hi,"
+    msg.set_content(
+        f"{greeting}\n\n"
+        f"Your one-time password (OTP) to reset your Job Seeker password is:\n\n"
+        f"    {otp_code}\n\n"
+        f"This code expires in 10 minutes. If you did not request a reset, ignore this email."
+    )
+    try:
+        if port == 465:
+            with smtplib.SMTP_SSL(host, port, timeout=15) as server:
+                server.login(user, password)
+                server.send_message(msg)
+        else:
+            with smtplib.SMTP(host, port, timeout=15) as server:
+                server.starttls()
+                server.login(user, password)
+                server.send_message(msg)
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError(f"Could not send OTP email via {host}:{port}: {exc}") from exc
+    return "email"
+
+
+def request_password_reset(primary_engine, login_or_email, send_email=None):
+    """Create a 10-minute 6-digit OTP for the matching user and deliver it to their registered email."""
+    ident = (login_or_email or "").strip()
+    if not ident:
+        raise ValueError("Enter your registered email or username")
+    row = primary_engine.fetchone(
+        "SELECT * FROM users WHERE LOWER(email) = LOWER(?) OR LOWER(username) = LOWER(?)",
+        (ident, ident),
+    )
+    if not row:
+        raise ValueError("No account found with that email or username")
+    otp = f"{secrets.randbelow(900000) + 100000}"
+    expires = (datetime.now(timezone.utc) + timedelta(minutes=10)).strftime("%Y-%m-%d %H:%M:%S")
+    with primary_engine.transaction() as tx:
+        tx.execute("UPDATE password_resets SET used = 1 WHERE user_id = ? AND used = 0", (row["id"],))
+        tx.execute(
+            "INSERT INTO password_resets (user_id, otp_hash, expires_at, used, attempts, created_at) "
+            "VALUES (?, ?, ?, 0, 0, ?)",
+            (row["id"], _otp_hash(row["id"], otp), expires, _now()),
+        )
+    delivery = (send_email or send_otp_email)(row["email"], otp, row.get("display_name") or row["username"])
+    return {
+        "sent": True,
+        "masked_email": _mask_email(row["email"]),
+        "delivery": delivery,
+    }
+
+
+def reset_password_with_otp(primary_engine, login_or_email, otp, new_password):
+    """Verify the 6-digit OTP and set a new password, signing out older sessions."""
+    ident = (login_or_email or "").strip()
+    otp_clean = re.sub(r"\s+", "", str(otp or ""))
+    if not ident:
+        raise ValueError("Enter your registered email or username")
+    if not re.fullmatch(r"\d{6}", otp_clean):
+        raise ValueError("Enter the 6-digit OTP code")
+    new_hash = hash_password(new_password)
+
+    user = primary_engine.fetchone(
+        "SELECT * FROM users WHERE LOWER(email) = LOWER(?) OR LOWER(username) = LOWER(?)",
+        (ident, ident),
+    )
+    if not user:
+        raise ValueError("No account found with that email or username")
+
+    reset_row = primary_engine.fetchone(
+        "SELECT * FROM password_resets WHERE user_id = ? AND used = 0 ORDER BY id DESC LIMIT 1",
+        (user["id"],),
+    )
+    if not reset_row:
+        raise ValueError("No active OTP found. Request a new OTP first.")
+    if reset_row["expires_at"] < _now():
+        with primary_engine.transaction() as tx:
+            tx.execute("UPDATE password_resets SET used = 1 WHERE id = ?", (reset_row["id"],))
+        raise ValueError("OTP has expired. Request a new OTP.")
+    if int(reset_row.get("attempts") or 0) >= 5:
+        with primary_engine.transaction() as tx:
+            tx.execute("UPDATE password_resets SET used = 1 WHERE id = ?", (reset_row["id"],))
+        raise ValueError("Too many wrong OTP attempts. Request a new OTP.")
+
+    if not hmac.compare_digest(_otp_hash(user["id"], otp_clean), reset_row["otp_hash"]):
+        with primary_engine.transaction() as tx:
+            tx.execute("UPDATE password_resets SET attempts = attempts + 1 WHERE id = ?", (reset_row["id"],))
+        raise ValueError("Incorrect OTP code")
+
+    with primary_engine.transaction() as tx:
+        tx.execute("UPDATE users SET password_hash = ? WHERE id = ?", (new_hash, user["id"]))
+        tx.execute("UPDATE password_resets SET used = 1 WHERE id = ?", (reset_row["id"],))
+        tx.execute("DELETE FROM user_sessions WHERE user_id = ?", (user["id"],))
+    return True
