@@ -319,6 +319,15 @@ def test_schedules_crud_and_scheduler_tick(client):
     resumed = client.patch(f"/api/schedules/{created['id']}", json={"enabled": True}).json()
     assert resumed["enabled"] is True and resumed["next_run_at"] is not None
 
+    edited = client.patch(f"/api/schedules/{created['id']}", json={
+        "name": "Evening Unstop Sweep",
+        "frequency": "every_6h",
+        "params": {"sources": ["unstop", "naukri"], "total": 25, "days": 3, "queries": ["Backend Engineer"]},
+    }).json()
+    assert edited["name"] == "Evening Unstop Sweep" and edited["frequency"] == "every_6h"
+    assert edited["params"]["sources"] == ["unstop", "naukri"] and edited["params"]["total"] == 25
+    assert 'id="cancelSchedEditBtn"' in client.get("/").text and 'data-sedit=' in client.get("/").text
+
     # Force next_run_at into the past and tick SearchScheduler
     client.engine.execute("UPDATE schedules SET next_run_at = '2026-01-01 00:00:00' WHERE id = ?", (created["id"],))
     sched = scheduler.SearchScheduler(lambda: client.engine, client.manager)

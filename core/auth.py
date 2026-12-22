@@ -93,6 +93,39 @@ def list_users(engine):
     return [_public_user(r) for r in engine.fetchall("SELECT * FROM users ORDER BY id ASC")]
 
 
+def list_users_with_activity(primary_engine):
+    """Owner view: list all registered accounts with their active session count (never returns hashes/tokens)."""
+    now = _now()
+    rows = primary_engine.fetchall(
+        "SELECT u.id, u.username, u.email, u.display_name, u.is_owner, u.created_at, u.last_login_at, "
+        "COUNT(s.id) AS active_sessions "
+        "FROM users u "
+        "LEFT JOIN user_sessions s ON s.user_id = u.id AND s.expires_at >= ? "
+        "GROUP BY u.id ORDER BY u.id ASC",
+        (now,),
+    )
+    out = []
+    for r in rows:
+        out.append({
+            "id": r["id"],
+            "username": r["username"],
+            "email": r["email"],
+            "display_name": r.get("display_name") or r["username"],
+            "is_owner": bool(r.get("is_owner")),
+            "created_at": r.get("created_at"),
+            "last_login_at": r.get("last_login_at"),
+            "active_sessions": int(r.get("active_sessions") or 0),
+        })
+    return out
+
+
+def revoke_user_sessions(primary_engine, user_id):
+    """Force sign-out all active sessions for `user_id`."""
+    with primary_engine.transaction() as tx:
+        cur = tx.execute("DELETE FROM user_sessions WHERE user_id = ?", (user_id,))
+        return cur.rowcount
+
+
 def default_users_root(primary_engine, upload_root=None):
     if primary_engine.url.startswith("sqlite:///"):
         db_file = Path(primary_engine.url[len("sqlite:///"):])

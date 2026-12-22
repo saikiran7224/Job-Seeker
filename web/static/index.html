@@ -908,8 +908,11 @@
     <button id="refreshScheds" class="btn btn-ghost btn-sm"><i data-icon="refresh"></i>Refresh</button>
   </div>
 
-  <div class="card p-5 space-y-4">
-    <div class="section-title"><span class="ico t-acc"><i data-icon="clock"></i></span>New Schedule</div>
+  <div class="card p-5 space-y-4" id="schedFormCard">
+    <div class="flex items-center justify-between gap-2">
+      <div class="section-title"><span class="ico t-acc"><i data-icon="clock"></i></span><span id="schedFormTitle">New Schedule</span></div>
+      <span id="schedEditBadge" class="hidden tag t-warn">Editing existing schedule</span>
+    </div>
     <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
       <label><span class="lbl">Schedule name</span><input id="schName" class="field w-full" placeholder="e.g. Morning Java Sweep"></label>
       <label><span class="lbl">Search type</span>
@@ -945,7 +948,10 @@
         <label class="ptoggle"><input type="checkbox" class="schsrc" value="remotive"><span>Remotive</span></label>
       </div>
     </div>
-    <div class="flex justify-end"><button id="createSchedBtn" class="btn btn-primary"><i data-icon="plus"></i>Create Schedule</button></div>
+    <div class="flex justify-end gap-2">
+      <button id="cancelSchedEditBtn" type="button" class="hidden btn btn-ghost">Cancel Edit</button>
+      <button id="createSchedBtn" class="btn btn-primary"><i data-icon="plus"></i><span>Create Schedule</span></button>
+    </div>
   </div>
 
   <div id="schedList" class="space-y-3"></div>
@@ -1170,6 +1176,22 @@
             <button id="notifPermBtn" type="button" class="btn btn-ghost btn-sm"><i data-icon="bell"></i>Enable Desktop Alerts</button>
             <button id="notifSaveTestBtn" type="button" class="btn btn-primary btn-sm"><i data-icon="send"></i>Save &amp; Test Alert</button>
           </div>
+        </div>
+      </div>
+
+      <div class="card p-5 hidden" id="ownerUsersCard">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="section-title"><span class="ico t-acc"><i data-icon="user"></i></span>Registered Users &amp; Login Activity</div>
+            <p class="mut text-[12px] mt-1">Visible only to you (Owner). Other users cannot see your email, username, or data.</p>
+          </div>
+          <button id="refreshUsersBtn" type="button" class="btn btn-ghost btn-sm"><i data-icon="refresh"></i>Refresh</button>
+        </div>
+        <div class="overflow-x-auto mt-3">
+          <table class="tbl text-[12.5px]">
+            <thead><tr><th>User</th><th>Email</th><th>Last Login</th><th>Sessions</th><th>Action</th></tr></thead>
+            <tbody id="ownerUsersRows"></tbody>
+          </table>
         </div>
       </div>
 
@@ -2477,7 +2499,36 @@ async function loadConfig() {
   $("#notifTgToken").value = nc.telegram_bot_token || "";
   $("#notifTgChat").value = nc.telegram_chat_id || "";
   renderQaRules();
+  if (state.auth && state.auth.require_auth && state.auth.user && state.auth.user.is_owner) {
+    loadOwnerUsers().catch(() => {});
+  }
 }
+async function loadOwnerUsers() {
+  if (!(state.auth && state.auth.require_auth && state.auth.user && state.auth.user.is_owner)) return;
+  try {
+    const res = await api("/api/admin/users");
+    const users = res.users || [];
+    $("#ownerUsersRows").innerHTML = users.map(u => `<tr>
+      <td><div class="tx font-semibold">${esc(u.display_name)}</div>
+        <div class="mono text-[11.5px] mut">@${esc(u.username)} ${u.is_owner ? tag("Owner", "t-acc") : tag("User", "t-neu")}</div></td>
+      <td class="mono text-[12px]">${esc(u.email)}</td>
+      <td class="mono text-[12px] mut">${esc((u.last_login_at || u.created_at || "").replace("T", " ").slice(0, 16))}</td>
+      <td>${u.active_sessions > 0 ? tag(`${u.active_sessions} Active`, "t-ok") : tag("Offline", "t-neu")}</td>
+      <td>${!u.is_owner && u.active_sessions > 0
+        ? `<button type="button" class="btn btn-ghost btn-sm !h-7 !text-[11.5px]" data-revoke-uid="${u.id}">Sign Out</button>`
+        : '<span class="faint text-[11.5px]">–</span>'}</td>
+    </tr>`).join("") || '<tr><td colspan="5" class="faint text-center py-4">No users yet</td></tr>';
+  } catch (e) {}
+}
+$("#refreshUsersBtn").onclick = () => loadOwnerUsers().catch(fail);
+$("#ownerUsersRows").onclick = async (e) => {
+  const b = e.target.closest("[data-revoke-uid]"); if (!b) return;
+  try {
+    await api(`/api/admin/users/${b.dataset.revokeUid}/revoke`, { method: "POST" });
+    toast("User sessions revoked");
+    loadOwnerUsers().catch(() => {});
+  } catch (err) { fail(err); }
+};
 $("#notifDetectTgBtn").onclick = async () => {
   const bot_token = $("#notifTgToken").value.trim();
   if (!bot_token) return toast("Paste your Telegram Bot Token from @BotFather first", false);
@@ -2898,9 +2949,12 @@ function syncSchedForm() {
 $("#schFreq").onchange = syncSchedForm; $("#schKind").onchange = syncSchedForm;
 async function loadSchedules() {
   const list = await api("/api/schedules");
+  state.schedules = Object.fromEntries(list.map(s => [String(s.id), s]));
   $("#schedList").innerHTML = list.map(s => {
     const p = s.params || {};
     const freqText = s.frequency === "custom" ? `Every ${s.interval_minutes} min` : `${s.frequency.replace("_", " ")} ${["daily", "weekly"].includes(s.frequency) ? "at " + s.time_of_day : ""}`;
+    const srcs = (p.sources && p.sources.length) ? ` · ${esc(p.sources.join(", "))}` : "";
+    const metaLimits = ` · ${p.total || 40} max · ${p.days || 1}d`;
     return `<div class="card p-4 flex flex-wrap items-center gap-4" data-sid="${s.id}">
       <label class="switch" title="${s.enabled ? "Pause schedule" : "Enable schedule"}">
         <input type="checkbox" data-stog="${s.id}" ${s.enabled ? "checked" : ""}><span></span>
@@ -2914,31 +2968,76 @@ async function loadSchedules() {
         <div class="mut text-[12px] mt-1">
           Next: <span class="mono">${esc(s.next_run_at || "Paused")}</span>
           ${s.last_run_at ? ` · Last: <span class="mono">${esc(s.last_run_at)}</span> (${esc(s.last_status || "")})` : ""}
+          ${metaLimits}${srcs}
           ${p.queries && p.queries.length ? ` · Queries: ${esc(p.queries.join(", "))}` : " · Using saved resume titles"}
         </div>
       </div>
       <div class="flex items-center gap-2">
         <button class="btn btn-soft btn-sm" data-srun="${s.id}">${icon("play")}Run Now</button>
+        <button class="btn btn-ghost btn-sm" data-sedit="${s.id}" title="Edit schedule">${icon("sliders")}Edit</button>
         <button class="icon-btn" data-sdel="${s.id}" title="Delete schedule">${icon("trash")}</button>
       </div>
     </div>`;
   }).join("") || '<div class="card empty"><span class="ico">' + icon("clock", "i-xl") + '</span><div class="ttl">No scheduled searches yet</div><div class="text-[13px] mt-1">Create a daily or hourly search above to run automatically.</div></div>';
 }
+function resetSchedForm() {
+  state.schedEditId = null;
+  $("#schName").value = ""; $("#schKind").value = "jobs"; $("#schFreq").value = "daily";
+  $("#schTime").value = "09:00"; $("#schDow").value = "0"; $("#schInt").value = "180";
+  $("#schTotal").value = "40"; $("#schDays").value = "1"; $("#schQueries").value = "";
+  $$(".schsrc").forEach(c => c.checked = ["linkedin", "naukri", "google"].includes(c.value));
+  $("#schedFormTitle").textContent = "New Schedule";
+  $("#schedEditBadge").classList.add("hidden");
+  $("#cancelSchedEditBtn").classList.add("hidden");
+  $("#createSchedBtn").innerHTML = `${icon("plus")}<span>Create Schedule</span>`;
+  syncSchedForm();
+}
+function startEditSchedule(id) {
+  const s = (state.schedules || {})[String(id)];
+  if (!s) return;
+  const p = s.params || {};
+  state.schedEditId = s.id;
+  $("#schName").value = s.name || "";
+  $("#schKind").value = s.kind || "jobs";
+  $("#schFreq").value = s.frequency || "daily";
+  $("#schTime").value = s.time_of_day || "09:00";
+  $("#schDow").value = String(s.day_of_week ?? 0);
+  $("#schInt").value = String(s.interval_minutes || 180);
+  $("#schTotal").value = String(p.total || 40);
+  $("#schDays").value = String([1, 3, 7].includes(+p.days) ? p.days : 1);
+  $("#schQueries").value = (p.queries || []).join(", ");
+  const savedSrcs = p.sources || ["linkedin", "naukri", "google"];
+  $$(".schsrc").forEach(c => c.checked = savedSrcs.includes(c.value));
+  $("#schedFormTitle").textContent = "Edit Schedule";
+  $("#schedEditBadge").classList.remove("hidden");
+  $("#cancelSchedEditBtn").classList.remove("hidden");
+  $("#createSchedBtn").innerHTML = `${icon("check")}<span>Save Changes</span>`;
+  syncSchedForm();
+  $("#schedFormCard").scrollIntoView({ behavior: "smooth", block: "start" });
+}
 $("#refreshScheds").onclick = () => loadSchedules().catch(fail);
+$("#cancelSchedEditBtn").onclick = resetSchedForm;
 $("#createSchedBtn").onclick = async () => {
   const queries = csv($("#schQueries").value);
   const sources = $$(".schsrc:checked").map(c => c.value);
   const params = { total: +$("#schTotal").value || 40, days: +$("#schDays").value || 1 };
   if ($("#schKind").value === "jobs") params.sources = sources;
   if (queries.length) params.queries = queries;
+  const payload = {
+    name: $("#schName").value.trim(), kind: $("#schKind").value, frequency: $("#schFreq").value,
+    time_of_day: $("#schTime").value || "09:00", day_of_week: +$("#schDow").value || 0,
+    interval_minutes: +$("#schInt").value || 180, params,
+  };
   try {
-    await api("/api/schedules", jsonOpts("POST", {
-      name: $("#schName").value.trim(), kind: $("#schKind").value, frequency: $("#schFreq").value,
-      time_of_day: $("#schTime").value || "09:00", day_of_week: +$("#schDow").value || 0,
-      interval_minutes: +$("#schInt").value || 180, params, enabled: true,
-    }));
-    $("#schName").value = ""; $("#schQueries").value = "";
-    toast("Schedule created"); loadSchedules();
+    if (state.schedEditId) {
+      await api(`/api/schedules/${state.schedEditId}`, jsonOpts("PATCH", payload));
+      toast("Schedule updated");
+    } else {
+      await api("/api/schedules", jsonOpts("POST", { ...payload, enabled: true }));
+      toast("Schedule created");
+    }
+    resetSchedForm();
+    loadSchedules();
   } catch (err) { fail(err); }
 };
 $("#schedList").addEventListener("change", async (e) => {
@@ -2947,6 +3046,8 @@ $("#schedList").addEventListener("change", async (e) => {
   catch (err) { fail(err); }
 });
 $("#schedList").addEventListener("click", async (e) => {
+  const ed = e.target.closest("[data-sedit]");
+  if (ed) return startEditSchedule(ed.dataset.sedit);
   const r = e.target.closest("[data-srun]");
   if (r) {
     try {
@@ -2957,7 +3058,10 @@ $("#schedList").addEventListener("click", async (e) => {
     return;
   }
   const d = e.target.closest("[data-sdel]");
-  if (d) { await api(`/api/schedules/${d.dataset.sdel}`, { method: "DELETE" }); toast("Schedule deleted"); loadSchedules(); }
+  if (d) {
+    if (String(state.schedEditId) === String(d.dataset.sdel)) resetSchedForm();
+    await api(`/api/schedules/${d.dataset.sdel}`, { method: "DELETE" }); toast("Schedule deleted"); loadSchedules();
+  }
 });
 
 // ------------------------------------------------------------------ analytics
@@ -3902,8 +4006,12 @@ function showAuthGate(st) {
   }
 }
 function updateAuthUserUI(st) {
+  state.auth = st;
   const showBox = !!(st && st.require_auth && st.user);
+  const isOwner = !!(showBox && st.user.is_owner);
   $("#authUserBox").classList.toggle("hidden", !showBox);
+  $("#ownerUsersCard").classList.toggle("hidden", !isOwner);
+  if (!isOwner) $("#ownerUsersRows").innerHTML = "";
   $$("[data-logout]").forEach(b => b.classList.toggle("hidden", !showBox));
   if (showBox) {
     $("#authUserLabel").textContent = st.user.display_name || st.user.username;

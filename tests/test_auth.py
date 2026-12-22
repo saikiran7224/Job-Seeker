@@ -153,5 +153,49 @@ def test_forgot_password_otp_email_reset_and_session_revocation(tmp_path, monkey
 
         html = client.get("/").text
         for marker in ('id="forgotPassLink"', 'id="authForgotForm"', 'id="afOtp"',
-                       'id="afNewPass"', 'data-pw-toggle="alPass"', 'data-pw-toggle="arPass"', 'data-pw-toggle="afNewPass"'):
+                       'id="afNewPass"', 'data-pw-toggle="alPass"', 'data-pw-toggle="arPass"',
+                       'data-pw-toggle="afNewPass"', 'id="ownerUsersCard"', 'id="ownerUsersRows"'):
             assert marker in html
+
+
+def test_owner_sees_others_activity_while_non_owners_cannot_see_owner(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "PROFILE_FILE", tmp_path / "no_profile.json")
+    db_url = f"sqlite:///{(tmp_path / 'adm.db').as_posix()}"
+    storage.connect(db_url, seed=False)
+    app = create_app(db_url=db_url, upload_dir=tmp_path / "uploads", require_auth=True)
+
+    with TestClient(app) as anon, TestClient(app) as owner, TestClient(app) as user2:
+        assert anon.get("/api/admin/users").status_code == 401
+        owner.post("/api/auth/register", json={
+            "username": "main_owner", "email": "owner_secret@example.com",
+            "password": "ownerpass123", "display_name": "Main Owner",
+        })
+        reg2 = user2.post("/api/auth/register", json={
+            "username": "guest_user", "email": "guest@example.com",
+            "password": "guestpass123", "display_name": "Guest",
+        })
+        bob_id = reg2.json()["user"]["id"]
+
+        # Owner can view all users' usernames, emails & active session count
+        adm = owner.get("/api/admin/users")
+        assert adm.status_code == 200
+        users = adm.json()["users"]
+        assert [(u["username"], u["email"]) for u in users] == [
+            ("main_owner", "owner_secret@example.com"),
+            ("guest_user", "guest@example.com"),
+        ]
+        assert all(u["active_sessions"] == 1 for u in users)
+
+        # Non-owner gets 403 and NEVER sees owner's email or username anywhere
+        for res in (user2.get("/api/admin/users"), user2.post(f"/api/admin/users/{users[0]['id']}/revoke")):
+            assert res.status_code == 403
+            assert "owner_secret@example.com" not in res.text
+            assert "main_owner" not in res.text
+        for path in ("/api/auth/status", "/api/config", "/api/portfolio", "/api/jobs", "/"):
+            txt = user2.get(path).text
+            assert "owner_secret@example.com" not in txt and "main_owner" not in txt
+
+        # Owner can revoke guest_user's active sessions
+        rev = owner.post(f"/api/admin/users/{bob_id}/revoke")
+        assert rev.status_code == 200 and rev.json()["revoked"] >= 1
+        assert user2.get("/api/jobs").status_code == 401

@@ -535,8 +535,9 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
     primary_upload_dir = Path(upload_dir) if upload_dir else resume_parser.UPLOAD_DIR
     search_scheduler = scheduler.SearchScheduler(primary_engine, mgr)
 
-    def _default_scope():
+    def _default_scope(user=None):
         return {
+            "user": user,
             "engine": primary_engine(),
             "manager": mgr,
             "upload_dir": primary_upload_dir,
@@ -546,7 +547,7 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
 
     def _scope_for_user(user):
         if not user or user.get("is_owner") or not user.get("db_path"):
-            return _default_scope()
+            return _default_scope(user=user)
         uid = user["id"]
         with scope_lock:
             if uid not in user_scopes:
@@ -557,6 +558,7 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
                 if start_scheduler:
                     u_sched.start()
                 user_scopes[uid] = {
+                    "user": user,
                     "engine": u_eng,
                     "manager": u_mgr,
                     "upload_dir": Path(user["upload_dir"]),
@@ -568,6 +570,10 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
     def engine():
         scope = _scope_var.get()
         return scope["engine"] if scope is not None else primary_engine()
+
+    def current_user():
+        scope = _scope_var.get()
+        return scope.get("user") if scope is not None else None
 
     def current_manager():
         scope = _scope_var.get()
@@ -685,6 +691,26 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
         except ValueError as exc:
             raise HTTPException(400, str(exc))
         return {"reset": True, "message": "Password reset successfully. You can now sign in."}
+
+    @app.get("/api/admin/users")
+    def admin_list_users():
+        u = current_user()
+        if not u or not u.get("is_owner"):
+            raise HTTPException(403, "Owner access required")
+        return {"users": auth.list_users_with_activity(primary_engine())}
+
+    @app.post("/api/admin/users/{user_id}/revoke")
+    def admin_revoke_user(user_id: int):
+        u = current_user()
+        if not u or not u.get("is_owner"):
+            raise HTTPException(403, "Owner access required")
+        if user_id == u.get("id"):
+            raise HTTPException(400, "Use Sign Out to end your own session")
+        target = auth.get_user(primary_engine(), user_id)
+        if not target:
+            raise HTTPException(404, "User not found")
+        revoked = auth.revoke_user_sessions(primary_engine(), user_id)
+        return {"revoked": revoked, "user_id": user_id}
 
     # ---------------------------------------------------------------- jobs
     @app.get("/api/jobs")
