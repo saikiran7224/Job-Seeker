@@ -424,6 +424,73 @@ def is_fresh(posted_text, days):
     return age is None or age <= days
 
 
+def _salary_unit_to_lpa(val, unit_text, full_text):
+    """Convert numeric salary match to annual LPA (float) for uniform comparison."""
+    u = (unit_text or "").lower()
+    full = (full_text or "").lower()
+    if any(k in u for k in ("lpa", "l.p.a", "lakh", "lac")):
+        return val if 0.5 <= val <= 200 else None
+    if "k" in u and "$" in full:
+        return round(val * 0.85, 2) if 1 <= val <= 1000 else None
+    if "$" in full or "usd" in full:
+        return round((val * 85) / 100000, 2) if val >= 1000 else None
+    if any(k in full for k in ("/month", "per month", "/mo", "p.m", "monthly")):
+        return round((val * 12) / 100000, 2) if 5000 <= val <= 2000000 else None
+    return round(val / 100000, 2) if 100000 <= val <= 20000000 else None
+
+
+def extract_salary_info(text):
+    """Extract normalized display salary string and (min_lpa, max_lpa) bounds from text."""
+    raw = re.sub(r"\s+", " ", text or "").strip()
+    if not raw:
+        return "", None, None
+
+    # 1. LPA / Lakhs range or single value: "6 - 10 LPA", "₹ 8.5 LPA", "5 to 9 Lakhs P.A."
+    lpa_range = re.search(
+        r"(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(?:-|to|–|—)\s*(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(lpa|l\.p\.a\.?|lakhs?(?:\s*(?:p\.?a\.?|per\s+annum))?|lacs?(?:\s*(?:p\.?a\.?|per\s+annum))?)",
+        raw, re.IGNORECASE)
+    if lpa_range:
+        lo, hi = float(lpa_range.group(1)), float(lpa_range.group(2))
+        if 0.5 <= lo <= hi <= 200:
+            return f"{lo:g}-{hi:g} LPA", lo, hi
+
+    lpa_single = re.search(
+        r"(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*\+?\s*(lpa|l\.p\.a\.?|lakhs?(?:\s*(?:p\.?a\.?|per\s+annum))?|lacs?(?:\s*(?:p\.?a\.?|per\s+annum))?)",
+        raw, re.IGNORECASE)
+    if lpa_single:
+        val = float(lpa_single.group(1))
+        if 0.5 <= val <= 200:
+            return f"{val:g} LPA", val, val
+
+    # 2. USD "$100k - $130k" / "$120k"
+    usd_k = re.search(
+        r"\$\s*(\d+(?:\.\d+)?)\s*k(?:\s*(?:-|to|–|—)\s*\$?\s*(\d+(?:\.\d+)?)\s*k)?",
+        raw, re.IGNORECASE)
+    if usd_k:
+        lo = float(usd_k.group(1))
+        hi = float(usd_k.group(2)) if usd_k.group(2) else lo
+        lo_lpa = _salary_unit_to_lpa(lo, "k", "$")
+        hi_lpa = _salary_unit_to_lpa(hi, "k", "$")
+        if hi_lpa is not None:
+            disp = f"${lo:g}k-${hi:g}k" if usd_k.group(2) else f"${lo:g}k"
+            return disp, lo_lpa, hi_lpa
+
+    # 3. INR explicit numbers: "₹6,00,000 - ₹10,00,000" or "Rs. 45,000/month"
+    inr_m = re.search(
+        r"(?:₹|rs\.?|inr)\s*(\d[\d,]{3,9})(?:\s*(?:-|to|–|—)\s*(?:₹|rs\.?|inr)?\s*(\d[\d,]{3,9}))?\s*(?:/\s*(?:month|mo|year|yr)|per\s+(?:month|annum)|p\.?[am]\.?)?",
+        raw, re.IGNORECASE)
+    if inr_m:
+        full = inr_m.group(0)
+        lo_raw = float(inr_m.group(1).replace(",", ""))
+        hi_raw = float(inr_m.group(2).replace(",", "")) if inr_m.group(2) else lo_raw
+        lo_lpa = _salary_unit_to_lpa(lo_raw, "", full)
+        hi_lpa = _salary_unit_to_lpa(hi_raw, "", full)
+        if hi_lpa is not None:
+            return re.sub(r"\s+", " ", full).strip()[:40], lo_lpa, hi_lpa
+
+    return "", None, None
+
+
 def is_relevant(job, strict=False):
     """Actionable job: not too senior, strong/good resume fit. Drives NEW vs FILTERED.
 
@@ -434,10 +501,76 @@ def is_relevant(job, strict=False):
             and job.get("resume_fit") in ("STRONG_MATCH", "GOOD_MATCH"))
 
 
+_STOP_ROLE_WORDS = {"in", "at", "for", "and", "or", "the", "of", "to", "with", "job", "jobs", "role", "position"}
+
+
+def apply_search_criteria(job, search_mode="resume", min_salary=0, target_location="", queries=None):
+    """Enrich salary metadata and optionally score by Role + Experience + Location + Expected Salary."""
+    combined = f"{job.get('salary_text') or ''}\n{job.get('title') or ''}\n{job.get('description') or ''}"
+    sal_text, _, max_lpa = extract_salary_info(combined)
+    if not job.get("salary_text") and sal_text:
+        job["salary_text"] = sal_text
+
+    min_sal = float(min_salary or 0)
+    if search_mode == "basic" and job.get("experience_decision") != "SKIP_SENIOR":
+        role_text = job.get("search_query") or " ".join(queries or ())
+        role_words = [w for w in re.findall(r"[a-z0-9\+#]+", role_text.lower())
+                      if len(w) >= 2 and w not in _STOP_ROLE_WORDS]
+        title_low = (job.get("title") or "").lower()
+        body_low = f"{title_low}\n{(job.get('description') or '').lower()}"
+        if role_text.strip() and role_text.strip().lower() in title_low:
+            role_pts = 55
+        elif role_words:
+            in_title = sum(1 for w in role_words if w in title_low) / len(role_words)
+            in_body = sum(1 for w in role_words if w in body_low) / len(role_words)
+            role_pts = round(55 * max(in_title, 0.7 * in_body))
+        else:
+            role_pts = 40
+
+        exp_pts = 20 if job.get("experience_decision") == "SCRAPE_ELIGIBLE" else 12
+        loc_q = (target_location or "").strip().lower()
+        loc_words = [w for w in re.findall(r"[a-z]+", loc_q) if len(w) >= 3 and w not in ("india", "remote", "anywhere")]
+        job_loc_low = f"{(job.get('location') or '').lower()} {title_low}"
+        if not loc_words or any(w in job_loc_low or w in body_low for w in loc_words):
+            loc_pts = 15
+        else:
+            loc_pts = 4
+        sal_pts = 10 if (min_sal <= 0 or (max_lpa is not None and max_lpa >= min_sal)) else 5
+        skill_bonus = min(10, round((job.get("match_score") or 0) * 0.1))
+        basic_score = min(100, role_pts + exp_pts + loc_pts + sal_pts + skill_bonus)
+
+        if basic_score >= 70:
+            basic_fit = "STRONG_MATCH"
+        elif basic_score >= 45:
+            basic_fit = "GOOD_MATCH"
+        elif basic_score >= 25:
+            basic_fit = "PARTIAL_MATCH"
+        else:
+            basic_fit = "LOW_MATCH"
+
+        if basic_score > (job.get("match_score") or 0) or job.get("resume_fit") in ("LOW_MATCH", "PARTIAL_MATCH", None):
+            job["match_score"] = basic_score
+            job["resume_fit"] = basic_fit
+        if not job.get("matched_skills") and role_words:
+            hits = [w for w in role_words if w in body_low][:5]
+            if hits:
+                job["matched_skills"] = ", ".join(hits)
+
+    if min_sal > 0 and max_lpa is not None and max_lpa < min_sal:
+        job["resume_fit"] = "LOW_MATCH"
+        job["match_score"] = min(int(job.get("match_score") or 0), 25)
+        ev = job.get("experience_evidence") or ""
+        note = f"Salary {job.get('salary_text') or f'{max_lpa:g} LPA'} < {min_sal:g} LPA"
+        if note not in ev:
+            job["experience_evidence"] = f"{ev} | {note}".strip(" |")
+    return job
+
+
 def evaluate_job(job, max_years=MAX_EXPERIENCE_YEARS, rules=None):
-    """Add experience + resume-fit fields to a job dict (in place) and return it."""
+    """Add experience + resume-fit + salary fields to a job dict (in place) and return it."""
     decision, evidence = classify_experience(job.get("description", ""), max_years)
     fit, score, skills = match_resume(job.get("title", ""), job.get("description", ""), rules)
+    sal_text, _, _ = extract_salary_info(f"{job.get('salary_text') or ''}\n{job.get('title', '')}\n{job.get('description', '')}")
     job.update(
         experience_decision=decision,
         experience_evidence=evidence,
@@ -445,4 +578,6 @@ def evaluate_job(job, max_years=MAX_EXPERIENCE_YEARS, rules=None):
         match_score=score,
         matched_skills=skills,
     )
+    if sal_text and not job.get("salary_text"):
+        job["salary_text"] = sal_text
     return job

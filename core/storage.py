@@ -31,7 +31,7 @@ from core.db import JOB_COLUMNS, JOB_LENGTHS, POST_COLUMNS, POST_LENGTHS
 from core.resume_parser import rounded_experience
 from core.matcher import (DEFAULT_IGNORED_GOOGLE_BOARDS, DEFAULT_OFF_STACK_KEYWORDS, DEFAULT_SKILLS,
                           DEFAULT_SKIP_TITLE_KEYWORDS, DEFAULT_STACK_TITLE_KEYWORDS, OFF_STACK_ADDED_V2, MatchRules,
-                          is_relevant)
+                          extract_salary_info, is_relevant)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 OUTPUT_DIR = BASE_DIR / "output"
@@ -48,6 +48,8 @@ STARTER_SEARCH = {
     "sources": ["linkedin", "naukri", "google"],
     "allow_intern": False,
     "strict_experience": False,        # True: hide jobs that don't state their experience requirement
+    "min_salary": 0,                   # Expected minimum CTC in LPA (0 = Any)
+    "search_mode": "resume",           # "resume" (skills match) | "basic" (role + exp + location + salary)
 }
 
 APPLY_STATUSES = ("NEW", "APPLIED", "SKIPPED", "FAILED", "FILTERED")
@@ -584,12 +586,27 @@ def query_jobs(engine, filters=None, page=1, page_size=PAGE_SIZE):
     """One page of jobs (no descriptions) + total count, sorted like the Excel sheet."""
     page, page_size = max(1, int(page)), max(1, min(200, int(page_size)))
     where, params = job_conditions(filters)
+    min_sal = float((filters or {}).get("min_salary") or 0)
     with engine.transaction() as tx:
-        total = tx.scalar(f"SELECT COUNT(*) FROM jobs{where}", params)
-        pages = max(1, -(-total // page_size))
-        page = min(page, pages)          # filters changed / last row moved: never an empty page 2 of 1
-        rows = tx.fetchall(f"SELECT {_LIST_COLUMNS} FROM jobs{where} {_ORDER_BY} LIMIT ? OFFSET ?",
-                           params + [page_size, (page - 1) * page_size])
+        if min_sal > 0:
+            sal_where = (f"{where} AND salary_text IS NOT NULL AND salary_text != ''" if where
+                         else " WHERE salary_text IS NOT NULL AND salary_text != ''")
+            all_rows = tx.fetchall(f"SELECT {_LIST_COLUMNS} FROM jobs{sal_where} {_ORDER_BY}", params)
+            matched = []
+            for row in all_rows:
+                _, _, max_lpa = extract_salary_info(row.get("salary_text") or "")
+                if max_lpa is not None and max_lpa >= min_sal:
+                    matched.append(row)
+            total = len(matched)
+            pages = max(1, -(-total // page_size))
+            page = min(page, pages)
+            rows = matched[(page - 1) * page_size:page * page_size]
+        else:
+            total = tx.scalar(f"SELECT COUNT(*) FROM jobs{where}", params)
+            pages = max(1, -(-total // page_size))
+            page = min(page, pages)          # filters changed / last row moved: never an empty page 2 of 1
+            rows = tx.fetchall(f"SELECT {_LIST_COLUMNS} FROM jobs{where} {_ORDER_BY} LIMIT ? OFFSET ?",
+                               params + [page_size, (page - 1) * page_size])
     return {"items": rows, "total": total, "page": page, "page_size": page_size, "pages": pages}
 
 

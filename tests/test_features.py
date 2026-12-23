@@ -646,4 +646,141 @@ def test_telegram_run_summary_and_chat_detection(client):
     assert "91%" in msg_text and "https://unstop.com/jobs/1" in msg_text
 
 
+def test_quick_role_salary_location_search_and_filtering(client):
+    from core import matcher
+    from scrapers import ScrapeContext, SearchOptions
+
+    # Salary extraction formats
+    disp, lo, hi = matcher.extract_salary_info("Compensation: ₹6 - 10 LPA for Bengaluru role")
+    assert disp == "6-10 LPA" and lo == 6.0 and hi == 10.0
+    disp2, _, hi2 = matcher.extract_salary_info("Pay ₹45,000 per month + benefits")
+    assert hi2 == 5.4 and "45,000" in disp2
+    disp3, lo3, hi3 = matcher.extract_salary_info("Remote USD $100k - $120k")
+    assert disp3 == "$100k-$120k" and lo3 == 85.0 and hi3 == 102.0
+
+    # Basic search mode works WITHOUT an uploaded resume
+    empty_rules = matcher.MatchRules.from_config([], {})
+    opts = SearchOptions(days=3, exp=2, location="Bengaluru", min_salary=6.0,
+                         search_mode="basic", queries=("Python Developer",))
+    ctx = ScrapeContext(engine=client.engine, opts=opts, rules=empty_rules)
+
+    good_job = matcher.evaluate_job({
+        "source": "naukri", "title": "Python Developer", "company": "DataNest",
+        "location": "Bengaluru", "job_url": "https://naukri.com/job/901",
+        "search_query": "Python Developer",
+        "description": "1-2 years experience building APIs. Salary 8 - 12 LPA.",
+    }, max_years=opts.exp, rules=empty_rules)
+    assert ctx.save(good_job) is True
+    assert good_job["resume_fit"] == "STRONG_MATCH"
+    assert good_job["salary_text"] == "8-12 LPA"
+
+    low_pay_job = matcher.evaluate_job({
+        "source": "unstop", "title": "Python Developer", "company": "LowPay Co",
+        "location": "Bengaluru", "job_url": "https://unstop.com/job/902",
+        "search_query": "Python Developer",
+        "description": "0-2 years experience. Compensation 3 - 4 LPA.",
+    }, max_years=opts.exp, rules=empty_rules)
+    assert ctx.save(low_pay_job) is False
+    assert low_pay_job["resume_fit"] == "LOW_MATCH"
+
+    # Unstated salary remains eligible in basic search
+    nodisclose_job = matcher.evaluate_job({
+        "source": "linkedin", "title": "Python Developer", "company": "CloudPeak",
+        "location": "Bengaluru", "job_url": "https://linkedin.com/jobs/view/903",
+        "search_query": "Python Developer",
+        "description": "1-2 years experience in Python backend services.",
+    }, max_years=opts.exp, rules=empty_rules)
+    assert ctx.save(nodisclose_job) is True
+
+    # GET /api/jobs?min_salary=... filters strictly by stated LPA
+    res_all = client.get("/api/jobs").json()
+    assert res_all["total"] == 2
+    res_sal = client.get("/api/jobs", params={"min_salary": 7}).json()
+    assert res_sal["total"] == 1 and res_sal["items"][0]["company"] == "DataNest"
+
+    # Search config validation + POST /api/scrape with multi-platform basic mode
+    cfg = client.get("/api/config").json()["search"]
+    assert client.put("/api/config/search", json={"value": {**cfg, "min_salary": -1}}).status_code == 400
+    assert client.put("/api/config/search", json={"value": {**cfg, "search_mode": "invalid"}}).status_code == 400
+    assert client.put("/api/config/search", json={"value": {**cfg, "min_salary": 6, "search_mode": "basic"}}).status_code == 200
+
+    # Even with saved resume queries in DB, basic mode MUST fail 400 unless all 4 custom details are given
+    storage.set_config(client.engine, "search", {**cfg, "queries": ["Saved Title"], "min_salary": 0, "search_mode": "resume"})
+    bad_basic = client.post("/api/scrape", json={
+        "sources": ["linkedin", "naukri"],
+        "search_mode": "basic",
+        "queries": ["Python Developer"],
+        "exp": 2,
+        "location": "Pune",
+    })
+    assert bad_basic.status_code == 400
+    bad_basic_empty = client.post("/api/scrape", json={"sources": ["linkedin"], "search_mode": "basic"})
+    assert bad_basic_empty.status_code == 400
+
+    res_run = client.post("/api/scrape", json={
+        "sources": ["linkedin", "naukri", "google", "unstop"],
+        "queries": ["Python Developer"],
+        "exp": 2,
+        "location": "Pune",
+        "min_salary": 8,
+        "search_mode": "basic",
+    })
+    assert res_run.status_code == 200
+    p = res_run.json()["params"]
+    assert p["min_salary"] == 8.0 and p["search_mode"] == "basic"
+    assert set(p["sources"]) == {"linkedin", "naukri", "google", "unstop"}
+    _wait_for_thread(client.manager)
+
+    html = client.get("/").text
+    assert "Candidate" not in html
+    for marker in ('id="searchModeSeg"', 'id="resumeModePanel"', 'id="basicModePanel"',
+                   'id="bRole"', 'id="bExp"', 'id="bLoc"', 'id="sSalary"',
+                   'id="basicReqStatus"', 'id="selectAllSourcesBtn"', 'id="fMinSalary"', 'id="cSalary"'):
+        assert marker in html
+
+
+def test_portfolio_section_grouping_and_structured_export():
+    from core import portfolio
+
+    raw_resume = """
+    Aarav Sharma
+    Backend & ML Engineer
+    Experience
+    • Software Engineer | Acme Labs (2023 - Present): Built FastAPI microservices
+      and distributed Kafka consumers handling 50k events/sec.
+    • Intern | NovaTech: Automated ETL pipelines in Python.
+    Projects
+    Vision Filter App
+    • Developed a real-time webcam app using OpenCV and MediaPipe.
+    • Implemented double-hand gestures for video capture.
+    Virtual Mouse
+    • Built cursor control via hand-landmark tracking.
+    Student Manager
+    • Created a console app with OOP, validation, and incor- porating file storage.
+    Education
+    • B.Tech in Computer Science — NIT Warangal (2022)
+    """
+    secs = portfolio.extract_resume_sections(raw_resume)
+    assert len(secs["experience"]) == 2
+    assert "Software Engineer | Acme Labs (2023 - Present):" in secs["experience"][0]
+    assert "50k events/sec" in secs["experience"][0]
+    assert len(secs["projects"]) == 3
+    assert secs["projects"][0].startswith("Vision Filter App: • Developed a real-time webcam app")
+    assert "MediaPipe" in secs["projects"][0] and "double-hand gestures" in secs["projects"][0]
+    assert "incorporating file storage" in secs["projects"][2]
+    assert len(secs["education"]) == 1 and "B.Tech in Computer Science" in secs["education"][0]
+
+    exported = portfolio.export_portfolio_html({
+        "name": "Aarav Sharma",
+        "headline": "Backend Engineer",
+        "projects": secs["projects"] + [portfolio._THIS_PROJECT_ENTRY],
+        "experience": secs["experience"],
+        "skills": {"core": ["Python", "FastAPI"], "secondary": [], "tools": []},
+        "contact": {},
+    })
+    assert "pgrid" in exported and "pnum" in exported and "ptitle" in exported
+    assert "Vision Filter App" in exported and "Job Seeker" in exported
+
+
+
 

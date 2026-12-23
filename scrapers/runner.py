@@ -32,7 +32,41 @@ def next_quota(total, n_sources, index, collected):
 def resolve_params(engine, overrides=None):
     """Stored search config + non-empty overrides -> validated run parameters."""
     search = storage.get_config(engine, "search", {}) if engine is not None else {}
-    overrides = {k: v for k, v in (overrides or {}).items() if v not in (None, "", [])}
+    raw_overrides = dict(overrides or {})
+    mode = str(raw_overrides.get("search_mode") or search.get("search_mode") or "resume").strip().lower()
+    mode = mode if mode in ("resume", "basic") else "resume"
+
+    if mode == "basic":
+        # Role, Salary & Location mode never silently inherits uploaded resume titles/defaults
+        # unless explicitly supplied in this request (or saved specifically as basic config).
+        sources = raw_overrides.get("sources") or search.get("sources") or ["linkedin", "naukri", "google"]
+        sources = [s for s in sources if s in SOURCES]
+        queries = [q.strip() for q in (raw_overrides.get("queries") or []) if q and q.strip()]
+        exp_val = raw_overrides.get("exp")
+        loc_val = (raw_overrides.get("location") or "").strip()
+        sal_val = raw_overrides.get("min_salary")
+        total_val = raw_overrides.get("total") or search.get("total_jobs", 50)
+        days_val = raw_overrides.get("days") or search.get("freshness_days", 1)
+        if not sources:
+            raise ValueError("Select at least one platform")
+        if not queries or exp_val is None or not loc_val or sal_val is None:
+            raise ValueError("Enter Role, Experience, Location, and Expected Salary before searching")
+        if int(total_val) < 1:
+            raise ValueError("Total jobs must be at least 1")
+        return {
+            "sources": sources,
+            "queries": queries,
+            "total": int(total_val),
+            "days": int(days_val),
+            "exp": int(exp_val),
+            "location": loc_val,
+            "allow_intern": bool(search.get("allow_intern", False)),
+            "strict_experience": bool(search.get("strict_experience", False)),
+            "min_salary": max(0.0, float(sal_val)),
+            "search_mode": "basic",
+        }
+
+    overrides = {k: v for k, v in raw_overrides.items() if v not in (None, "", [])}
     params = {
         "sources": search.get("sources", ["linkedin", "naukri", "google"]),
         "queries": search.get("queries", []),
@@ -42,16 +76,20 @@ def resolve_params(engine, overrides=None):
         "location": search.get("location", "India"),
         "allow_intern": search.get("allow_intern", False),
         "strict_experience": search.get("strict_experience", False),
+        "min_salary": search.get("min_salary", 0),
+        "search_mode": "resume",
     }
     params.update(overrides)
     params["sources"] = [s for s in params["sources"] if s in SOURCES]
     params["queries"] = [q.strip() for q in params["queries"] if q and q.strip()]
     params["total"], params["days"], params["exp"] = (int(params["total"]), int(params["days"]),
                                                       int(params["exp"]))
+    params["min_salary"] = max(0.0, float(params.get("min_salary") or 0))
+    params["search_mode"] = "resume"
     if not params["sources"]:
         raise ValueError("Select at least one source")
     if not params["queries"]:
-        raise ValueError("No job titles to search for yet: upload your resume in Setup & Resume, or add a job title")
+        raise ValueError("No job titles to search for yet: upload your resume in Setup & Resume, or enter a Role to search")
     if params["total"] < 1:
         raise ValueError("Total jobs must be at least 1")
     return params
@@ -89,7 +127,10 @@ async def run_scrape(engine, params, on_status=None, stop_event=None, dry_run=Fa
     ctx = ScrapeContext(
         engine=engine, opts=SearchOptions(params["days"], params["exp"], params["location"],
                                           params.get("allow_intern", False),
-                                          bool(params.get("strict_experience", False))),
+                                          bool(params.get("strict_experience", False)),
+                                          float(params.get("min_salary") or 0),
+                                          params.get("search_mode", "resume"),
+                                          tuple(params.get("queries") or ())),
         rules=storage.load_rules(engine, params.get("allow_intern")), seen=storage.SeenCache.load(engine),
         dry_run=dry_run, stop_event=stop_event, on_status=on_status)
     if not dry_run:

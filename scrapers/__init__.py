@@ -9,7 +9,7 @@ import random
 from dataclasses import dataclass, field
 
 from core.browser import StopRequested, wait_for_user, wait_until_clear
-from core.matcher import DEFAULT_RULES, MatchRules
+from core.matcher import DEFAULT_RULES, MatchRules, apply_search_criteria
 from core.storage import SeenCache, save_evaluated
 
 
@@ -21,6 +21,9 @@ class SearchOptions:
     location: str = "India"
     allow_intern: bool = False
     strict_experience: bool = False      # only jobs that state a fitting experience range count
+    min_salary: float = 0.0              # expected minimum annual CTC in LPA (0 = any)
+    search_mode: str = "resume"          # "resume" (skills match) | "basic" (role + exp + location + salary)
+    queries: tuple = ()
 
 
 @dataclass
@@ -65,6 +68,13 @@ class ScrapeContext:
         Returns True for a newly saved relevant job (counts toward the target).
         """
         job["run_id"] = self.run_id
+        apply_search_criteria(
+            job,
+            search_mode=getattr(self.opts, "search_mode", "resume"),
+            min_salary=getattr(self.opts, "min_salary", 0),
+            target_location=getattr(self.opts, "location", ""),
+            queries=getattr(self.opts, "queries", ()),
+        )
         if self.dry_run or self.engine is None:
             from core.matcher import is_relevant
             relevant = is_relevant(job, self.opts.strict_experience) and not self.seen.seen(job.get("job_url"), job.get("title"),

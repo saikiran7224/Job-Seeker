@@ -277,9 +277,10 @@ def highlight_segments(text, rules):
     return segments
 
 
-def _filters(date_: str, source: str, fit: str, status: str, q: str, view: str, strict: bool = False):
+def _filters(date_: str, source: str, fit: str, status: str, q: str, view: str,
+             strict: bool = False, min_salary: float = 0):
     return {"date": date_, "source": source, "fit": fit, "status": status, "q": q, "view": view,
-            "strict": strict}
+            "strict": strict, "min_salary": min_salary}
 
 
 def _strict(eng):
@@ -324,12 +325,19 @@ def _validate_config(key, value):
             raise ValueError("queries must be a list")
         if not isinstance(value.get("strict_experience", False), bool):
             raise ValueError("strict_experience must be true or false")
+        min_sal = value.get("min_salary", 0)
+        if isinstance(min_sal, bool) or not isinstance(min_sal, (int, float)) or min_sal < 0:
+            raise ValueError("min_salary must be 0 or greater")
+        mode = value.get("search_mode", "resume")
+        if mode not in ("resume", "basic"):
+            raise ValueError("search_mode must be resume or basic")
         for name in ("total_jobs", "freshness_days", "max_experience_years"):
             if not isinstance(value.get(name), int) or value[name] < (0 if name == "max_experience_years" else 1):
                 raise ValueError(f"{name} must be a whole number")
         checked = {k: value.get(k2) for k, k2 in (
             ("sources", "sources"), ("total", "total_jobs"), ("days", "freshness_days"),
-            ("exp", "max_experience_years"), ("location", "location"))}
+            ("exp", "max_experience_years"), ("location", "location"),
+            ("min_salary", "min_salary"), ("search_mode", "search_mode"))}
         runner.resolve_params(None, {**checked, "queries": ["(checked at Find Jobs)"]})
     elif key == "notifications":
         score = value.get("min_alert_score", 75)
@@ -369,6 +377,8 @@ class ScrapeRequest(BaseModel):
     exp: int | None = None
     location: str | None = None
     queries: list[str] | None = None
+    min_salary: float | None = None
+    search_mode: str | None = None
 
 
 class PipelineUpdate(BaseModel):
@@ -715,10 +725,12 @@ def create_app(db_url=None, manager=None, upload_dir=None, start_scheduler=False
     # ---------------------------------------------------------------- jobs
     @app.get("/api/jobs")
     def list_jobs(date: str = Query("all"), source: str = "", fit: str = "", status: str = "",
-                  q: str = "", view: str = "actionable", page: int = 1, page_size: int = storage.PAGE_SIZE):
+                  q: str = "", view: str = "actionable", min_salary: float = 0,
+                  page: int = 1, page_size: int = storage.PAGE_SIZE):
         try:
             eng = engine()
-            return storage.query_jobs(eng, _filters(date, source, fit, status, q, view, _strict(eng)), page, page_size)
+            return storage.query_jobs(eng, _filters(date, source, fit, status, q, view, _strict(eng), min_salary),
+                                      page, page_size)
         except ValueError as exc:
             raise HTTPException(400, str(exc))
 

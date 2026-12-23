@@ -20,6 +20,217 @@ def _clean_val(val):
     return "" if not s or s.upper().startswith("TODO") else s
 
 
+_BULLET_RE = re.compile(r"^(?:[•\-\*▪◦●‣→]|(?:\d+[.)]))\s+")
+_ACTION_LEAD_RE = re.compile(
+    r"^(?:developed|built|implemented|utilized|supported|created|designed|engineered|managed|"
+    r"integrated|trained|deployed|led|worked|used|collaborated|achieved|improved|reduced|"
+    r"automated|analyzed|tested|maintained|configured|orchestrated|optimized|processed)\b",
+    re.I,
+)
+_THIS_PROJECT_ENTRY = (
+    "Job Seeker — 4D AI Job Search & Automation Suite: Full-stack FastAPI, Playwright & "
+    "SQLite/MySQL platform with multi-source job scraping (LinkedIn, Naukri, Google Jobs, "
+    "Indeed, Foundit, Unstop, Remotive), deterministic resume and salary matching, tailored "
+    "cover letters, scheduled searches, interactive 4D skill galaxy UI, and Telegram alerts."
+)
+
+
+_DATE_OR_DUR_RE = re.compile(
+    r"^(?:(?:19|20)\d{2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-–—]+\d|"
+    r"\d{1,2}[-/ ](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{1,2})[-/ ]\d{2,4}|"
+    r"\d+\s*\+?\s*(?:months?|mos?|yrs?|years?)\b).*$",
+    re.I,
+)
+_EDU_GRADE_RE = re.compile(
+    r"^[—–\-•\s]*(?:(?:cgpa|gpa|sgpa|percentage|score|marks|grade)\s*[:\-–]?\s*)?\d+(?:\.\d+)?\s*(?:%|/\s*\d+)?$",
+    re.I,
+)
+_EDU_YEAR_RE = re.compile(
+    r"^(?:19|20)\d{2}(?:\s*[–\-—to]+\s*(?:(?:19|20)\d{2}|present|ongoing))?$",
+    re.I,
+)
+
+
+def _dehyphenate(text):
+    return re.sub(r"([a-z]{2,})-\s+([a-z]{2,})", r"\1\2", re.sub(r"\s+", " ", str(text or "")).strip())
+
+
+def _append_bullet_line(bullets, raw_line):
+    """Add or continue a bullet item, fixing soft hyphens and wrapped lines."""
+    s = _dehyphenate(raw_line)
+    if not s:
+        return
+    is_bullet = bool(_BULLET_RE.match(s))
+    cleaned = _BULLET_RE.sub("", s).strip()
+    if not cleaned:
+        return
+    if is_bullet or not bullets:
+        bullets.append(cleaned)
+        return
+    prev = bullets[-1]
+    starts_lower = cleaned[0].islower() or cleaned[0] in (",", ")", ".", ";", ":")
+    prev_comma = prev.endswith((",", ";", ":", "and", "or", "with", "of", "the", "to", "in", "for"))
+    prev_incomplete = len(prev) >= 24 and prev[-1] not in (".", "!", "?")
+    if starts_lower or prev_comma or prev_incomplete:
+        bullets[-1] = _dehyphenate(f"{prev} {cleaned}")
+    else:
+        bullets.append(cleaned)
+
+
+def _group_resume_entries(lines, max_items=18):
+    """Merge wrapped PDF continuation lines into clean, complete items/bullets."""
+    items = []
+    for raw in lines or []:
+        _append_bullet_line(items, raw)
+    return items[:max_items]
+
+
+def _group_experience_entries(lines, max_items=12):
+    """Group Experience section into one complete block per role: 'Role (Dates): • B1 • B2'."""
+    entries = []
+    cur_title = None
+    cur_dur = ""
+    cur_bullets = []
+
+    def flush():
+        nonlocal cur_title, cur_dur, cur_bullets
+        if not cur_title and not cur_bullets:
+            return
+        header = cur_title or ""
+        if cur_dur:
+            header = f"{header} ({cur_dur})" if header else cur_dur
+        body = " • ".join(b if b.endswith((".", "!", "?")) else f"{b}." for b in cur_bullets if b)
+        if header and body:
+            entries.append(f"{header}: • {body}")
+        elif header or body:
+            entries.append(header or body)
+        cur_title, cur_dur, cur_bullets = None, "", []
+
+    for raw in lines or []:
+        s = _dehyphenate(raw)
+        if not s:
+            continue
+        is_bullet = bool(_BULLET_RE.match(s))
+        cleaned = _BULLET_RE.sub("", s).strip()
+        if not cleaned:
+            continue
+        if not is_bullet and _DATE_OR_DUR_RE.match(cleaned) and len(cleaned) <= 45 and cur_title and not cur_bullets:
+            cur_dur = cleaned
+            continue
+        is_heading = (
+            not is_bullet
+            and len(cleaned) <= 95
+            and not cleaned.endswith(".")
+            and not _ACTION_LEAD_RE.match(cleaned)
+            and cleaned[0].isupper()
+            and ("–" in cleaned or "—" in cleaned or "-" in cleaned or "|" in cleaned or not cur_bullets)
+        )
+        if is_heading:
+            flush()
+            cur_title = cleaned.rstrip(":")
+            continue
+        if is_bullet and ": " in cleaned and len(cleaned.split(": ", 1)[0]) <= 85 and (
+            not cur_title or "|" in cleaned.split(": ", 1)[0]
+        ):
+            flush()
+            head, rest = cleaned.split(": ", 1)
+            cur_title = head.strip()
+            _append_bullet_line(cur_bullets, rest)
+            continue
+        _append_bullet_line(cur_bullets, raw)
+
+    flush()
+    return entries[:max_items]
+
+
+def _group_education_entries(lines, max_items=10):
+    """Group Education lines (degree + grade + year) into one compact entry per degree."""
+    entries = []
+    cur = None
+
+    def flush():
+        nonlocal cur
+        if not cur:
+            return
+        title = cur["title"]
+        if cur["year"]:
+            title = f"{title} ({cur['year']})"
+        if cur["grade"]:
+            entries.append(f"{title} | {cur['grade']}")
+        else:
+            entries.append(title)
+        cur = None
+
+    for raw in lines or []:
+        s = _dehyphenate(raw)
+        if not s:
+            continue
+        cleaned = _BULLET_RE.sub("", s).lstrip("—–- ").strip()
+        if not cleaned:
+            continue
+        if cur and _EDU_YEAR_RE.match(cleaned):
+            cur["year"] = cleaned
+            continue
+        if cur and _EDU_GRADE_RE.match(s):
+            cur["grade"] = cleaned
+            continue
+        if cur and cleaned[0].islower():
+            cur["title"] = f"{cur['title']} {cleaned}"
+            continue
+        flush()
+        cur = {"title": cleaned, "grade": "", "year": ""}
+
+    flush()
+    return entries[:max_items]
+
+
+def _group_project_entries(lines, max_items=8):
+    """Group resume projects into one structured 'Title: • Bullet 1 • Bullet 2' entry per project."""
+    entries = []
+    cur_title = None
+    cur_bullets = []
+
+    def flush():
+        nonlocal cur_title, cur_bullets
+        if not cur_title and not cur_bullets:
+            return
+        title = cur_title or ""
+        norm_bullets = [b if b.endswith((".", "!", "?")) else f"{b}." for b in cur_bullets if b]
+        if title and len(norm_bullets) > 1:
+            entries.append(f"{title}: • {' • '.join(norm_bullets)}")
+        elif title and norm_bullets:
+            entries.append(f"{title}: {norm_bullets[0]}")
+        elif title or norm_bullets:
+            entries.append(title or norm_bullets[0])
+        cur_title, cur_bullets = None, []
+
+    for raw in lines or []:
+        s = _dehyphenate(raw)
+        if not s:
+            continue
+        is_bullet = bool(_BULLET_RE.match(s))
+        cleaned = _BULLET_RE.sub("", s).strip()
+        if not cleaned:
+            continue
+
+        is_heading = (
+            not is_bullet
+            and len(cleaned) <= 85
+            and not cleaned.endswith(".")
+            and not _ACTION_LEAD_RE.match(cleaned)
+            and cleaned[0].isupper()
+        )
+        if is_heading:
+            flush()
+            cur_title = cleaned.rstrip(":")
+            continue
+
+        _append_bullet_line(cur_bullets, raw)
+
+    flush()
+    return entries[:max_items]
+
+
 def extract_resume_sections(raw_text):
     """Parse raw PDF resume text into structured portfolio sections."""
     sections = {"header": [], "summary": [], "experience": [], "projects": [],
@@ -38,6 +249,10 @@ def extract_resume_sections(raw_text):
             current = matched_section
             continue
         sections[current].append(line)
+    sections["experience"] = _group_experience_entries(sections["experience"], max_items=12)
+    sections["projects"] = _group_project_entries(sections["projects"], max_items=10)
+    sections["education"] = _group_education_entries(sections["education"], max_items=10)
+    sections["certifications"] = _group_resume_entries(sections["certifications"], max_items=12)
     return sections
 
 
@@ -83,7 +298,23 @@ def _merge_overrides(base, overrides):
         out["skills"] = merged_sk
     for list_key in ("experience", "projects", "education", "certifications", "target_roles"):
         if isinstance(overrides.get(list_key), list):
-            out[list_key] = [str(x).strip() for x in overrides[list_key] if str(x).strip()]
+            items = [str(x).strip() for x in overrides[list_key] if str(x).strip()]
+            has_bullets = any(_BULLET_RE.match(x) for x in items)
+            if list_key == "projects" and len(items) >= 5 and has_bullets:
+                grouped_p = _group_project_entries(items, max_items=9)
+                if not any("job seeker" in p.lower() for p in grouped_p):
+                    grouped_p.append(_THIS_PROJECT_ENTRY)
+                out[list_key] = grouped_p
+            elif list_key == "experience" and len(items) >= 4 and has_bullets:
+                out[list_key] = _group_experience_entries(items, max_items=12)
+            elif list_key == "education" and len(items) >= 4 and any(
+                _EDU_YEAR_RE.match(x) or x.lstrip().startswith(("—", "–")) for x in items
+            ):
+                out[list_key] = _group_education_entries(items, max_items=10)
+            elif list_key == "certifications" and has_bullets:
+                out[list_key] = _group_resume_entries(items, max_items=12)
+            else:
+                out[list_key] = items
     return out
 
 
@@ -204,12 +435,27 @@ def build_portfolio(engine):
         "contact": contact,
         "skills": grouped,
         "experience": sections["experience"][:24],
-        "projects": sections["projects"][:18],
+        "projects": list(sections["projects"][:9]) + (
+            [] if any("job seeker" in p.lower() for p in sections["projects"]) else [_THIS_PROJECT_ENTRY]
+        ),
         "education": sections["education"][:10],
         "certifications": sections["certifications"][:10],
         "target_roles": queries,
     }
     return _merge_overrides(base, overrides)
+
+
+def _format_project_card_html(entry, e):
+    clean = str(entry or "").lstrip("•-*▪ ").strip()
+    m = re.match(r"^([^:\n]{3,110}):\s+(.+)$", clean)
+    if m:
+        title, body = m.group(1), m.group(2)
+        if "• " in body:
+            bullets = [b.strip() for b in body.split("•") if b.strip()]
+            ul = "".join(f"<li>{e(b)}</li>" for b in bullets)
+            return f'<div><div class="ptitle">{e(title)}</div><ul class="pbul">{ul}</ul></div>'
+        return f'<div><div class="ptitle">{e(title)}</div><p>{e(body)}</p></div>'
+    return f'<p>{e(clean)}</p>'
 
 
 def export_portfolio_html(portfolio):
@@ -243,17 +489,23 @@ def export_portfolio_html(portfolio):
         if sk.get(key)
     )
 
-    def sec_block(title, lines):
+    def sec_block(title, lines, grid=False):
         if not lines:
             return ""
-        items = "".join(f"<li>{e(ln.lstrip('•-*▪ '))}</li>" for ln in lines)
+        if grid:
+            items = "".join(
+                f'<div class="pitem"><span class="pnum">{idx:02d}</span>{_format_project_card_html(ln, e)}</div>'
+                for idx, ln in enumerate(lines, 1)
+            )
+            return f'<section class="card"><h2>{e(title)}</h2><div class="pgrid">{items}</div></section>'
+        items = "".join(f'<li>{_format_project_card_html(ln, e)}</li>' for ln in lines)
         return f'<section class="card"><h2>{e(title)}</h2><ul>{items}</ul></section>'
 
     body_sections = (
-        sec_block("Experience", portfolio.get("experience") or [])
-        + sec_block("Projects", portfolio.get("projects") or [])
+        sec_block("Experience & Impact", portfolio.get("experience") or [])
+        + sec_block("Featured Projects", portfolio.get("projects") or [], grid=True)
         + sec_block("Education", portfolio.get("education") or [])
-        + sec_block("Certifications", portfolio.get("certifications") or [])
+        + sec_block("Certifications & Awards", portfolio.get("certifications") or [])
     )
 
     return f"""<!DOCTYPE html>
@@ -267,7 +519,7 @@ def export_portfolio_html(portfolio):
   * {{ box-sizing:border-box; }}
   body {{ margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; overflow-x:hidden; }}
   canvas#bg {{ position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }}
-  main {{ position:relative; z-index:1; max-width:960px; margin:0 auto; padding:48px 20px 80px; display:grid; gap:22px; }}
+  main {{ position:relative; z-index:1; max-width:980px; margin:0 auto; padding:48px 20px 80px; display:grid; gap:22px; }}
   .hero, .card {{ background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:28px; backdrop-filter:blur(16px); box-shadow:0 24px 60px -16px rgba(0,0,0,.6); transition:transform .25s ease; }}
   .hero:hover, .card:hover {{ transform:perspective(900px) translateY(-3px) rotateX(1.5deg); }}
   h1 {{ margin:0; font-size:clamp(28px,5vw,44px); background:linear-gradient(120deg,#fff,#818CF8 40%,#22D3EE 70%,#F472B6); -webkit-background-clip:text; background-clip:text; color:transparent; }}
@@ -284,7 +536,13 @@ def export_portfolio_html(portfolio):
   .c3 {{ background:rgba(99,102,241,.2); color:#C7D2FE; border:1px solid rgba(99,102,241,.4); }}
   .c2 {{ background:rgba(6,182,212,.18); color:#A5F3FC; border:1px solid rgba(6,182,212,.35); }}
   .c1 {{ background:rgba(244,114,182,.16); color:#FBCFE8; border:1px solid rgba(244,114,182,.35); }}
-  ul {{ margin:0; padding-left:18px; display:grid; gap:8px; color:#CBD5E1; line-height:1.55; }}
+  ul {{ margin:0; padding-left:18px; display:grid; gap:10px; color:#CBD5E1; line-height:1.6; }}
+  .pgrid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; }}
+  .pitem {{ background:rgba(30,41,59,.55); border:1px solid var(--border); border-radius:14px; padding:14px 16px; display:flex; gap:12px; align-items:flex-start; }}
+  .pnum {{ font:700 12px/1 ui-monospace,monospace; color:#38BDF8; background:rgba(56,189,248,.14); border:1px solid rgba(56,189,248,.3); border-radius:8px; padding:6px 8px; flex-shrink:0; }}
+  .ptitle {{ font-weight:700; font-size:14.5px; color:#F8FAFC; margin-bottom:6px; }}
+  .pitem p {{ margin:0; color:#CBD5E1; font-size:13.5px; line-height:1.55; }}
+  .pbul {{ margin:0; padding-left:16px; display:grid; gap:5px; color:#CBD5E1; font-size:13px; line-height:1.5; }}
 </style>
 </head>
 <body>

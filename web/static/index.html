@@ -417,11 +417,32 @@
                  border-radius:99px; padding:5px 12px; font-size:12px; font-weight:600; backdrop-filter:blur(8px); display:inline-flex; align-items:center; gap:6px; }
   .galaxy-pill button { color:#38BDF8; font-weight:700; cursor:pointer; }
   .galaxy-pill button:hover { text-decoration:underline; }
-  .port-hero { position:relative; overflow:hidden; border-radius:18px; padding:28px; border:1px solid var(--border);
-               background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, var(--surface)), color-mix(in srgb, var(--accent-2) 14%, var(--surface)));
+  .port-hero { position:relative; overflow:hidden; border-radius:20px; padding:26px 28px; border:1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+               background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, var(--surface)), color-mix(in srgb, var(--accent-2) 10%, var(--surface)));
                box-shadow:var(--shadow); transform-style:preserve-3d; }
-  .port-card { transition:transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s; }
-  .port-card:hover { transform:perspective(900px) translateY(-3px) rotateX(2deg); box-shadow:0 16px 32px -12px color-mix(in srgb, var(--accent) 26%, transparent); }
+  .port-avatar { width:62px; height:62px; border-radius:16px; display:grid; place-items:center; flex-shrink:0;
+                 font:800 22px/1 var(--font); color:#fff; letter-spacing:.03em;
+                 background:linear-gradient(135deg, var(--accent), var(--accent-2) 60%, var(--accent-3));
+                 box-shadow:0 10px 24px -8px var(--ring); }
+  .port-layout { display:grid; grid-template-columns:minmax(0, 1fr); gap:20px; align-items:start; }
+  @media (min-width:1024px) { .port-layout { grid-template-columns:minmax(0, 1fr) minmax(0, 2fr); } }
+  .port-col { display:grid; gap:20px; min-width:0; }
+  .port-stat { background:var(--surface); border:1px solid var(--border); border-radius:13px; padding:10px 14px; min-width:86px; text-align:center; }
+  .port-card { transition:transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .22s, border-color .2s; }
+  .port-card:hover { transform:translateY(-2px); border-color:color-mix(in srgb, var(--accent) 40%, var(--border));
+                     box-shadow:0 14px 28px -12px color-mix(in srgb, var(--accent) 24%, transparent); }
+  .port-timeline { position:relative; padding-left:20px; border-left:2px solid color-mix(in srgb, var(--accent) 32%, var(--border)); display:grid; gap:12px; }
+  .port-tl-item { position:relative; padding:12px 14px; border-radius:12px; border:1px solid var(--border); background:var(--surface-2); }
+  .port-tl-item::before { content:""; position:absolute; left:-26px; top:16px; width:10px; height:10px; border-radius:99px;
+                          background:var(--accent); border:2px solid var(--surface); box-shadow:0 0 0 3px var(--ring); }
+  .port-proj-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; }
+  .port-proj { padding:14px 15px; border-radius:14px; border:1px solid var(--border); background:var(--surface-2);
+               display:flex; flex-direction:column; gap:6px; transition:border-color .18s, transform .18s; }
+  .port-proj:hover { border-color:color-mix(in srgb, var(--accent-2) 50%, var(--border)); transform:translateY(-2px); }
+  .port-num { display:inline-flex; align-items:center; justify-content:center; width:26px; height:22px; border-radius:7px;
+              font:700 11px/1 ui-monospace,monospace; background:var(--accent-soft); color:var(--accent-text); }
+  .port-bullets { list-style:disc; padding-left:18px; margin:8px 0 0; display:grid; gap:5px;
+                  color:var(--text-2); font-size:12.5px; line-height:1.55; }
   @media print {
     .sidebar, .topbar, .aurora, #bg3d, .no-print { display:none !important; }
     .main { margin:0 !important; padding:0 !important; }
@@ -689,11 +710,70 @@
     <button id="goSetup" class="btn btn-primary mt-6" data-goto="setup"><i data-icon="upload"></i>Upload resume</button>
   </div>
 
-  <!-- Scrape card -->
-  <div class="card p-4 sm:p-5">
-    <div class="flex flex-wrap items-end gap-x-4 gap-y-3">
-      <div>
-        <span class="lbl">Sources</span>
+  <!-- Scrape card: Distinct Resume Match vs Custom Role/Salary/Location Search -->
+  <div id="scrapeCard" class="card p-4 sm:p-5 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 bb">
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="seg" id="searchModeSeg" role="group" aria-label="Search Mode">
+          <button type="button" data-v="resume" class="on"><i data-icon="file-text" class="i-xs"></i>Resume Match</button>
+          <button type="button" data-v="basic"><i data-icon="sliders" class="i-xs"></i>Role, Salary &amp; Location</button>
+        </div>
+        <span id="searchModeHint" class="mut text-[12px]">Uses your uploaded resume skills &amp; target titles.</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 ml-auto">
+        <button id="moreOptsBtn" type="button" class="btn btn-ghost btn-sm" aria-expanded="false" aria-controls="moreOpts"><i data-icon="sliders"></i>More options</button>
+        <button id="runBtn" class="btn btn-primary min-w-[144px]"><i data-icon="search"></i><span>Find Jobs</span></button>
+      </div>
+    </div>
+
+    <!-- MODE 1: Resume Match (classic layout + active resume summary) -->
+    <div id="resumeModePanel" class="space-y-3">
+      <div id="resumeModeSummary" class="rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[12.5px]" style="border:1px solid var(--border);background:var(--surface-2)">
+        <span id="resumeSummaryText" class="tx2">Loading resume match settings…</span>
+        <button type="button" class="link-btn text-[12px]" data-goto="setup">Edit Resume / Skills</button>
+      </div>
+      <div id="noQueriesHint" class="hidden note flex flex-wrap items-center gap-3">
+        <i data-icon="info" class="acc"></i>
+        <span id="noQueriesMsg" class="flex-1 min-w-[220px]">No job titles to search for yet. Upload your resume to detect them automatically, or type titles under <b>More options</b>.</span>
+        <button id="goSetup2" class="btn btn-primary btn-sm" data-goto="setup">Go to Setup &amp; Resume<i data-icon="arrow-right"></i></button>
+      </div>
+      <div id="moreOpts" class="hidden pt-3 bt grid sm:grid-cols-4 gap-3">
+        <label><span class="lbl">Max experience (yrs)</span><input id="sExp" type="number" min="0" max="30" class="field w-full mono"></label>
+        <label><span class="lbl">Location</span><input id="sLoc" class="field w-full"></label>
+        <label class="sm:col-span-2"><span class="lbl">Custom job titles override (comma-separated)</span>
+          <input id="sQueries" class="field w-full" placeholder="Leave empty to use your saved resume titles"></label>
+      </div>
+    </div>
+
+    <!-- MODE 2: Distinct Custom Role, Experience, Location & Salary Panel -->
+    <div id="basicModePanel" class="hidden rounded-2xl p-4 space-y-3" style="border:1.5px solid rgba(56,189,248,.45);background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(56,189,248,.06))">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="tag t-sky">Custom Criteria Search</span>
+          <span class="tx font-semibold text-[13px]">Search directly without your resume</span>
+        </div>
+        <button id="clearBasicBtn" type="button" class="link-btn text-[11.5px]">Clear fields</button>
+      </div>
+      <div id="quickSearchBox" class="grid sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+        <label class="lg:col-span-2"><span class="lbl">Role / Job Title <span style="color:#FB7185">*</span></span>
+          <input id="bRole" class="field w-full" placeholder="e.g. Python Developer, Java Backend"></label>
+        <label><span class="lbl">Experience (yrs) <span style="color:#FB7185">*</span></span>
+          <input id="bExp" type="number" min="0" max="30" class="field w-full mono" placeholder="e.g. 2"></label>
+        <label><span class="lbl">Location <span style="color:#FB7185">*</span></span>
+          <input id="bLoc" class="field w-full" placeholder="e.g. Bengaluru, Hyderabad, India"></label>
+        <label><span class="lbl">Expected Salary (LPA) <span style="color:#FB7185">*</span></span>
+          <input id="sSalary" type="number" min="0" step="0.5" class="field w-full mono" placeholder="e.g. 6 (or 0 = Any)"></label>
+      </div>
+      <div id="basicReqStatus" class="flex flex-wrap items-center gap-2 text-[12px] pt-0.5"></div>
+    </div>
+
+    <!-- Shared Multi-Platform Selection + Count/Freshness Row -->
+    <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pt-1">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="lbl !mb-0">Sources</span>
+          <button id="selectAllSourcesBtn" type="button" class="link-btn text-[11.5px]">Select All</button>
+        </div>
         <div class="flex flex-wrap gap-1.5">
           <label class="ptoggle"><input type="checkbox" class="src" value="linkedin" checked><span>LinkedIn</span></label>
           <label class="ptoggle"><input type="checkbox" class="src" value="naukri" checked><span>Naukri</span></label>
@@ -704,22 +784,11 @@
           <label class="ptoggle"><input type="checkbox" class="src" value="remotive"><span>Remotive</span></label>
         </div>
       </div>
-      <label><span class="lbl">Jobs</span><input id="sTotal" type="number" min="1" max="500" class="field w-20 mono"></label>
-      <label><span class="lbl">Posted</span>
-        <select id="sDays" class="field"><option value="1">Past 24h</option><option value="3">3 days</option><option value="7">7 days</option></select></label>
-      <button id="moreOptsBtn" class="btn btn-ghost" aria-expanded="false" aria-controls="moreOpts"><i data-icon="sliders"></i>More options</button>
-      <button id="runBtn" class="btn btn-primary ml-auto min-w-[136px]"><i data-icon="search"></i><span>Find Jobs</span></button>
-    </div>
-    <div id="noQueriesHint" class="hidden note mt-4 flex flex-wrap items-center gap-3">
-      <i data-icon="info" class="acc"></i>
-      <span class="flex-1 min-w-[220px]">No job titles to search for yet. Upload your resume to detect them automatically, or type titles under <b>More options</b>.</span>
-      <button id="goSetup2" class="btn btn-primary btn-sm" data-goto="setup">Go to Setup &amp; Resume<i data-icon="arrow-right"></i></button>
-    </div>
-    <div id="moreOpts" class="hidden mt-4 pt-4 bt grid sm:grid-cols-4 gap-3">
-      <label><span class="lbl">Max experience (yrs)</span><input id="sExp" type="number" min="0" max="30" class="field w-full mono"></label>
-      <label><span class="lbl">Location</span><input id="sLoc" class="field w-full"></label>
-      <label class="sm:col-span-2"><span class="lbl">Custom job titles for this run (comma-separated)</span>
-        <input id="sQueries" class="field w-full" placeholder="Leave empty to use your saved titles"></label>
+      <div class="flex flex-wrap items-end gap-3">
+        <label><span class="lbl">Jobs</span><input id="sTotal" type="number" min="1" max="500" class="field w-20 mono"></label>
+        <label><span class="lbl">Posted</span>
+          <select id="sDays" class="field"><option value="1">Past 24h</option><option value="3">3 days</option><option value="7">7 days</option></select></label>
+      </div>
     </div>
     <div id="progressBox" class="hidden mt-4 pt-4 bt">
       <div class="flex items-center justify-between gap-3 mb-2">
@@ -757,6 +826,7 @@
             <option value="indeed">Indeed</option><option value="foundit">Foundit</option><option value="unstop">Unstop</option><option value="remotive">Remotive</option></select>
           <select id="fFit" class="field" aria-label="Fit"><option value="">Any fit</option><option value="STRONG_MATCH">Strong fit</option>
             <option value="GOOD_MATCH">Good fit</option><option value="PARTIAL_MATCH">Partial fit</option><option value="LOW_MATCH">Low fit</option></select>
+          <input id="fMinSalary" type="number" min="0" step="0.5" class="field w-24 mono" placeholder="Min LPA" aria-label="Minimum salary in LPA" title="Filter saved jobs with stated salary >= this LPA">
           <label class="check px-1" title="Also show jobs filtered out as too senior, off-stack or weak match"><input type="checkbox" id="fAll">Include filtered-out</label>
         </div>
       </div>
@@ -1118,6 +1188,9 @@
         <div class="grid grid-cols-2 gap-3 mt-4">
           <label><span class="lbl">Location</span><input id="cLoc" class="field w-full"></label>
           <label><span class="lbl">Max experience (yrs)</span><input id="cExp" type="number" min="0" class="field w-full mono"></label>
+          <label><span class="lbl">Expected Min Salary (LPA)</span><input id="cSalary" type="number" min="0" step="0.5" class="field w-full mono" placeholder="0 = Any"></label>
+          <label><span class="lbl">Default Search Mode</span>
+            <select id="cSearchMode" class="field w-full"><option value="resume">Resume Match</option><option value="basic">Role, Salary &amp; Location</option></select></label>
           <label><span class="lbl">Posted within</span>
             <select id="cDays" class="field w-full"><option value="1">Past 24h</option><option value="3">3 days</option><option value="7">7 days</option></select></label>
           <label><span class="lbl">Jobs per search</span><input id="cTotal" type="number" min="1" class="field w-full mono"></label>
@@ -1466,7 +1539,7 @@ const state = {
   tab: "jobs", page: 1, pageSize: savedSize("pageSize"), pPage: 1, pPageSize: savedSize("pPageSize"),
   config: null, meta: null, postsMeta: null, jobs: {}, posts: {}, lastSeq: 0, replayUntil: 0,
   running: false, kind: null, logKind: null, lastStatus: null, showAllSkills: false, drawer: null,
-  jStatus: "", pStatus: "", pContact: "", selectedIds: new Set(), sessions: {}, analyticsData: null,
+  jStatus: "", pStatus: "", pContact: "", searchMode: "resume", selectedIds: new Set(), sessions: {}, analyticsData: null,
   galaxyT: 1, galaxyPlaying: false, remAlerted: false,
 };
 
@@ -1679,7 +1752,7 @@ async function download(url, btn, noun) {
 }
 
 // ------------------------------------------------------------------ jobs: filters, KPIs, list
-const JOB_DEFAULTS = { date: "all", source: "", status: "", fit: "", q: "", view: "actionable" };
+const JOB_DEFAULTS = { date: "all", source: "", status: "", fit: "", min_salary: "", q: "", view: "actionable" };
 const JOB_KPIS = [
   { key: "today_new", label: "Today's New", icon: "zap", tone: "t-acc", hint: "Show today's new jobs", preset: { date: "today", status: "NEW" } },
   { key: "strong_new", label: "Strong Match", icon: "award", tone: "t-ok", hint: "Show strong matches to review", preset: { status: "NEW", fit: "STRONG_MATCH" } },
@@ -1689,6 +1762,7 @@ const JOB_KPIS = [
 function filters() {
   const d = $("#fDate").value === "pick" ? ($("#fDatePick").value || "all") : $("#fDate").value;
   return { date: d, source: $("#fSource").value, status: state.jStatus, fit: $("#fFit").value,
+           min_salary: $("#fMinSalary") ? ($("#fMinSalary").value.trim() || "") : "",
            q: $("#fQ").value.trim(), view: $("#fAll").checked ? "all" : "actionable" };
 }
 function setJobFilters(preset = {}) {
@@ -1696,7 +1770,9 @@ function setJobFilters(preset = {}) {
   $("#fDate").value = ["all", "today", "yesterday"].includes(f.date) ? f.date : "pick";
   if ($("#fDate").value === "pick") $("#fDatePick").value = f.date;
   $("#fDatePick").classList.toggle("hidden", $("#fDate").value !== "pick");
-  $("#fSource").value = f.source; $("#fFit").value = f.fit; $("#fQ").value = f.q; $("#fAll").checked = f.view === "all";
+  $("#fSource").value = f.source; $("#fFit").value = f.fit;
+  if ($("#fMinSalary")) $("#fMinSalary").value = f.min_salary || "";
+  $("#fQ").value = f.q; $("#fAll").checked = f.view === "all";
   state.jStatus = f.status;
 }
 function updateJobFilterUi() {
@@ -1741,6 +1817,7 @@ function jobRow(j) {
   const shortlisted = stage === "SHORTLISTED";
   const stageBadge = (stage !== "DISCOVERED" && stage !== "APPLIED" && STAGE_INFO[stage]) ? tag(STAGE_INFO[stage][0], STAGE_INFO[stage][1]) : "";
   const statusTag = applied ? tag("Applied", "t-ok") : skipped ? tag("Skipped", "t-neu") : j.apply_status === "FILTERED" ? tag("Filtered", "t-neu") : "";
+  const salaryBadge = j.salary_text ? tag(j.salary_text, "t-ok") : "";
   const checkJd = j.experience_decision === "REVIEW_UNKNOWN" ? tag("check JD", "t-warn", "Experience not stated: check the JD") : "";
   const sub = [j.posted_text, j.apply_type].filter(Boolean).map(esc).join(" · ");
   const title = j.job_url ? `<a href="${esc(j.job_url)}" target="_blank" rel="noopener" class="row-title">${esc(j.title)}</a>`
@@ -1748,7 +1825,7 @@ function jobRow(j) {
   const checked = state.selectedIds.has(Number(j.id));
   return `<div class="lrow jgrid ${skipped ? "dim" : ""}" data-id="${j.id}">
     <div class="c-score flex items-start gap-2"><input type="checkbox" class="jchk mt-1" data-jid="${j.id}" ${checked ? "checked" : ""} aria-label="Select job"><div>${scoreCell(j.match_score, j.resume_fit)}</div></div>
-    <div class="c-main min-w-0"><div class="flex flex-wrap items-center gap-1.5">${title}${checkJd}${statusTag}${stageBadge}</div>
+    <div class="c-main min-w-0"><div class="flex flex-wrap items-center gap-1.5">${title}${salaryBadge}${checkJd}${statusTag}${stageBadge}</div>
       <div class="row-sub">${esc([j.company, j.location].filter(Boolean).join(" · "))}</div></div>
     <div class="c-src min-w-0">${sourceBadge(j.source)}<div class="row-meta">${sub}<span class="m-date mono">${sub ? " · " : ""}${esc(j.scraped_date)}</span></div></div>
     <div class="c-date mono text-[12.5px] mut pt-0.5">${esc(j.scraped_date)}</div>
@@ -1850,6 +1927,7 @@ async function toggleShortlist(id) {
 ["#fSource", "#fFit", "#fAll", "#fDatePick"].forEach(s => $(s).onchange = refilter);
 $("#fDate").onchange = () => { $("#fDatePick").classList.toggle("hidden", $("#fDate").value !== "pick"); refilter(); };
 let qTimer; $("#fQ").oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(refilter, 300); };
+if ($("#fMinSalary")) $("#fMinSalary").oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(refilter, 300); };
 bindSeg("#fStatusSeg", (v) => { state.jStatus = v; refilter(); });
 $("#prevPage").onclick = () => goToPage(state.page - 1);
 $("#nextPage").onclick = () => goToPage(state.page + 1);
@@ -1935,7 +2013,7 @@ async function openJd(id) {
   $("#dKind").innerHTML = `${icon("briefcase", "i-xs")}Job description`;
   $("#dTitle").textContent = j.title;
   $("#dSub").textContent = [j.company, j.location, j.posted_text].filter(Boolean).join(" · ");
-  $("#dMeta").innerHTML = metaRow("briefcase", "Source", sourceBadge(j.source) + (j.apply_type ? tag(j.apply_type, "t-neu") : ""))
+  $("#dMeta").innerHTML = metaRow("briefcase", "Source", sourceBadge(j.source) + (j.apply_type ? tag(j.apply_type, "t-neu") : "") + (j.salary_text ? tag(j.salary_text, "t-ok") : ""))
     + metaRow("calendar", "Found on", `<span class="mono">${esc(j.scraped_date || "")}</span>`)
     + metaRow("user", "Experience", esc(j.experience_evidence || "not stated"))
     + metaRow("sparkles", "Matched skills", skillTags(j.matched_skills));
@@ -1996,13 +2074,68 @@ function setRunning(running, kind) {    // one browser task at a time: jobs OR h
   if ($("#applyStopBtn")) $("#applyStopBtn").classList.toggle("hidden", !applyRun);
   updateRunAvailability(); updateLiveBar();
 }
-function updateRunAvailability() {     // searches need job titles: from the resume, Setup, or typed for this run
+function basicMissingFields() {
+  const missing = [];
+  if (!($("#bRole") && csv($("#bRole").value).length)) missing.push("Role / Job Title");
+  const expV = $("#bExp") ? $("#bExp").value.trim() : "";
+  if (expV === "" || Number.isNaN(Number(expV)) || Number(expV) < 0) missing.push("Experience (yrs)");
+  if (!($("#bLoc") && $("#bLoc").value.trim())) missing.push("Location");
+  const salV = $("#sSalary") ? $("#sSalary").value.trim() : "";
+  if (salV === "" || Number.isNaN(Number(salV)) || Number(salV) < 0) missing.push("Expected Salary (LPA)");
+  if (!$$(".src:checked").length) missing.push("At least 1 platform");
+  return missing;
+}
+function setSearchMode(mode) {
+  state.searchMode = mode === "basic" ? "basic" : "resume";
+  syncSeg("#searchModeSeg", state.searchMode);
+  const isBasic = state.searchMode === "basic";
+  if ($("#resumeModePanel")) $("#resumeModePanel").classList.toggle("hidden", isBasic);
+  if ($("#basicModePanel")) $("#basicModePanel").classList.toggle("hidden", !isBasic);
+  if ($("#moreOptsBtn")) $("#moreOptsBtn").classList.toggle("hidden", isBasic);
+  if ($("#searchModeHint")) {
+    $("#searchModeHint").textContent = isBasic
+      ? "Enter your own Role, Experience, Location & Expected Salary — completely separate from your resume."
+      : "Ranks jobs against your uploaded resume skills, experience & saved target titles.";
+  }
+  updateRunAvailability();
+}
+bindSeg("#searchModeSeg", setSearchMode);
+if ($("#selectAllSourcesBtn")) {
+  $("#selectAllSourcesBtn").onclick = () => {
+    const boxes = $$(".src");
+    const allChecked = boxes.length > 0 && boxes.every(c => c.checked);
+    boxes.forEach(c => c.checked = !allChecked);
+    $("#selectAllSourcesBtn").textContent = allChecked ? "Select All" : "Clear All";
+    updateRunAvailability();
+  };
+}
+if ($("#clearBasicBtn")) {
+  $("#clearBasicBtn").onclick = () => {
+    ["#bRole", "#bExp", "#bLoc", "#sSalary"].forEach(s => { if ($(s)) $(s).value = ""; });
+    updateRunAvailability();
+  };
+}
+["#bRole", "#bExp", "#bLoc", "#sSalary"].forEach(s => {
+  if ($(s)) $(s).addEventListener("input", () => updateRunAvailability());
+});
+$$(".src").forEach(c => c.addEventListener("change", () => updateRunAvailability()));
+function updateRunAvailability() {
   const saved = (state.config && state.config.search.queries || []).length > 0;
-  const missing = !state.running && state.config && !saved && !$("#sQueries").value.trim();
+  const typedResume = $("#sQueries").value.trim();
+  const isBasic = state.searchMode === "basic";
+  const basicMissing = isBasic ? basicMissingFields() : [];
+  if ($("#basicReqStatus")) {
+    $("#basicReqStatus").innerHTML = basicMissing.length
+      ? `${tag("Required", "t-warn")} <span class="mut">Please fill: <b class="tx">${esc(basicMissing.join(", "))}</b> to enable Find Jobs</span>`
+      : `${tag("Ready", "t-ok")} <span class="mut">All custom criteria entered — ready to search across selected platforms.</span>`;
+  }
+  const missing = !state.running && state.config && (isBasic ? basicMissing.length > 0 : (!saved && !typedResume));
   const otherBusy = state.running && state.kind !== "jobs";
   $("#runBtn").disabled = !!missing || otherBusy;
-  $("#runBtn").title = otherBusy ? "Another browser task is running" : missing ? "Upload your resume (Setup & Resume) or add job titles first" : "";
-  $("#noQueriesHint").classList.toggle("hidden", !missing);
+  $("#runBtn").title = otherBusy ? "Another browser task is running"
+    : missing ? (isBasic ? `Enter all required fields: ${basicMissing.join(", ")}` : "Upload your resume (Setup & Resume) or add job titles first")
+    : "";
+  if (!isBasic) $("#noQueriesHint").classList.toggle("hidden", !missing);
   const pMissing = !state.running && state.config && !saved && !$("#pQueries").value.trim();
   const postsOtherBusy = state.running && state.kind !== "posts";
   $("#pRunBtn").disabled = !!pMissing || postsOtherBusy;
@@ -2185,16 +2318,39 @@ function connectEvents() {
 }
 $("#runBtn").onclick = async () => {
   if (state.running) return stopRun();
-  const queries = csv($("#sQueries").value);
-  const body = { sources: $$(".src:checked").map(c => c.value), total: +$("#sTotal").value, days: +$("#sDays").value,
-                 exp: $("#sExp").value === "" ? null : +$("#sExp").value, location: $("#sLoc").value.trim() || null,
-                 queries: queries.length ? queries : null };
+  const isBasic = state.searchMode === "basic";
+  let body;
+  if (isBasic) {
+    const missing = basicMissingFields();
+    if (missing.length) return toast(`Please fill: ${missing.join(", ")}`, false);
+    body = {
+      sources: $$(".src:checked").map(c => c.value),
+      total: +$("#sTotal").value,
+      days: +$("#sDays").value,
+      queries: csv($("#bRole").value),
+      exp: +$("#bExp").value,
+      location: $("#bLoc").value.trim(),
+      min_salary: +$("#sSalary").value,
+      search_mode: "basic",
+    };
+  } else {
+    const queries = csv($("#sQueries").value);
+    body = {
+      sources: $$(".src:checked").map(c => c.value),
+      total: +$("#sTotal").value,
+      days: +$("#sDays").value,
+      exp: $("#sExp").value === "" ? null : +$("#sExp").value,
+      location: $("#sLoc").value.trim() || null,
+      search_mode: "resume",
+      queries: queries.length ? queries : null,
+    };
+  }
   if (!body.sources.length) return toast("Pick at least one source", false);
   try {
     await api("/api/scrape", jsonOpts("POST", body));
     $("#log").innerHTML = ""; state.logKind = "jobs"; setRunning(true, "jobs");
     updateProgress({ running: true, kind: "jobs", target: body.total, saved: 0, filtered: 0 });
-    toast("Search started: a browser window will open");
+    toast(isBasic ? "Custom Role/Salary search started: a browser window will open" : "Resume Match search started: a browser window will open");
   } catch (err) { fail(err); }
 };
 function bindLogToggle(btn, log) {
@@ -2458,6 +2614,8 @@ async function loadConfig() {
   renderSkills(); renderQueries(); loadResumeSwitcher().catch(() => {});
   const s = c.search;
   $("#cLoc").value = s.location; $("#cExp").value = s.max_experience_years; $("#cTotal").value = s.total_jobs;
+  if ($("#cSalary")) $("#cSalary").value = s.min_salary ?? 0;
+  if ($("#cSearchMode")) $("#cSearchMode").value = s.search_mode || "resume";
   $("#cDays").value = String([1, 3, 7].includes(s.freshness_days) ? s.freshness_days : 1);
   $$(".csrc").forEach(x => x.checked = s.sources.includes(x.value));
   $("#cStrict").checked = !!s.strict_experience;
@@ -2637,6 +2795,8 @@ $("#addQuery").onclick = () => {
 $("#newQuery").onkeydown = (e) => { if (e.key === "Enter") $("#addQuery").click(); };
 $("#saveSearch").onclick = async () => {
   const ok = await saveConfig("search", { ...state.config.search, location: $("#cLoc").value.trim(), max_experience_years: +$("#cExp").value,
+    min_salary: $("#cSalary") && $("#cSalary").value !== "" ? +$("#cSalary").value : 0,
+    search_mode: $("#cSearchMode") ? $("#cSearchMode").value : (state.config.search.search_mode || "resume"),
     freshness_days: +$("#cDays").value, total_jobs: +$("#cTotal").value, sources: $$(".csrc:checked").map(x => x.value),
     strict_experience: $("#cStrict").checked }, "Preferences");
   if (ok) { applySearchDefaults(); refilter(); loadMeta().catch(() => {}); }
@@ -3342,56 +3502,135 @@ function renderSkillGalaxy4D() {
 // ------------------------------------------------------------------ live resume portfolio (view & edit)
 state.portfolio = null;
 state.portfolioEditing = false;
+function portfolioInitials(name) {
+  const words = (name || "JS").trim().split(/\s+/).filter(Boolean);
+  return ((words[0]?.[0] || "") + (words[1]?.[0] || words[0]?.[1] || "")).toUpperCase() || "JS";
+}
+function formatPortfolioTitle(titleText) {
+  const metaMatch = titleText.match(/^(.+?)\s+\(([^()]{2,42})\)$/);
+  if (metaMatch) {
+    return `<div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="tx font-bold text-[14px] leading-snug">${esc(metaMatch[1])}</div>
+      <span class="tag t-neu mono">${esc(metaMatch[2])}</span>
+    </div>`;
+  }
+  return `<div class="tx font-bold text-[14px] leading-snug">${esc(titleText)}</div>`;
+}
+function formatPortfolioEntry(text) {
+  const clean = String(text || "").replace(/^[•\-*▪◦]+\s*/, "").trim();
+  const pipeEdu = clean.match(/^([^|\n]{3,120})\s*\|\s*(.+)$/);
+  if (pipeEdu && !clean.includes(": •")) {
+    return `${formatPortfolioTitle(pipeEdu[1])}<div class="mt-1.5 flex flex-wrap gap-1.5"><span class="tag t-ok mono">${esc(pipeEdu[2])}</span></div>`;
+  }
+  const colonSep = clean.match(/^([^:\n]{3,115}):\s+(.+)$/);
+  if (colonSep) {
+    const titleHtml = formatPortfolioTitle(colonSep[1]);
+    const body = colonSep[2].trim();
+    if (body.includes("•")) {
+      const bullets = body.split(/\s*•\s*/).map(b => b.trim()).filter(Boolean);
+      return `${titleHtml}<ul class="port-bullets">${bullets.map(b => `<li>${esc(b)}</li>`).join("")}</ul>`;
+    }
+    return `${titleHtml}<div class="tx2 text-[12.5px] leading-relaxed mt-1.5">${esc(body)}</div>`;
+  }
+  const dashSep = clean.match(/^([^:\n–—|]{3,56})(?:\s*[–—|]\s+)(.+)$/);
+  if (dashSep) return `<div class="tx font-bold text-[14px] leading-snug">${esc(dashSep[1])}</div><div class="tx2 text-[12.5px] leading-relaxed mt-1">${esc(dashSep[2])}</div>`;
+  return `<div class="tx2 text-[13px] leading-relaxed">${esc(clean)}</div>`;
+}
 function renderPortfolioView(p) {
   const c = p.contact || {}, sk = p.skills || { core: [], secondary: [], tools: [] };
   const totalSkills = (sk.core || []).length + (sk.secondary || []).length + (sk.tools || []).length;
+  const targetRoles = p.target_roles || [];
+  const expList = p.experience || [];
+  const projList = p.projects || [];
+  const eduList = p.education || [];
+  const certList = p.certifications || [];
+
   const skillsHtml = [["core", "Core Expertise", "w3"], ["secondary", "Secondary Stack", "w2"], ["tools", "Tools & Ecosystem", "w1"]].map(([k, title, cls]) => {
     const arr = sk[k] || [];
-    return arr.length ? `<div><div class="lbl">${esc(title)}</div><div class="flex flex-wrap gap-1.5">${arr.map(s => `<span class="chip plain ${cls}">${esc(s)}</span>`).join("")}</div></div>` : "";
+    return arr.length ? `<div><div class="flex items-center justify-between mb-1.5"><span class="lbl !mb-0">${esc(title)}</span><span class="faint mono text-[11px]">${arr.length}</span></div><div class="flex flex-wrap gap-1.5">${arr.map(s => `<span class="chip plain ${cls}">${esc(s)}</span>`).join("")}</div></div>` : "";
   }).filter(Boolean).join("");
+
+  const contactsHtml = [
+    c.email ? `<a href="mailto:${esc(c.email)}" class="btn btn-soft btn-sm">${icon("mail")}${esc(c.email)}</a>` : "",
+    c.phone ? `<span class="chip plain w2">${icon("phone", "i-xs")}${esc(c.phone)}</span>` : "",
+    c.linkedin ? `<a href="${esc(c.linkedin.startsWith("http") ? c.linkedin : "https://" + c.linkedin)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">${icon("external")}LinkedIn</a>` : "",
+    c.github ? `<a href="${esc(c.github.startsWith("http") ? c.github : "https://" + c.github)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">${icon("external")}GitHub</a>` : "",
+    c.portfolio ? `<a href="${esc(c.portfolio.startsWith("http") ? c.portfolio : "https://" + c.portfolio)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">${icon("external")}Website</a>` : "",
+  ].filter(Boolean).join("");
+
   $("#portfolioView").innerHTML = `
-    <div class="port-hero space-y-4">
-      <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="tag t-acc">${icon("sparkles", "i-xs")}Live Resume Showcase · ${esc(p.filename || "Profile")}</span>
-            ${p.edited ? '<span class="tag t-ok">Custom Edited</span>' : ""}
+    <div class="port-hero space-y-5">
+      <div class="flex flex-wrap items-start justify-between gap-5">
+        <div class="flex items-start gap-4 min-w-0">
+          <div class="port-avatar">${esc(portfolioInitials(p.name))}</div>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="tag t-acc">${icon("sparkles", "i-xs")}Portfolio · ${esc(p.filename || "Profile")}</span>
+              ${p.edited ? '<span class="tag t-ok">Customized</span>' : ""}
+              ${c.location ? `<span class="tag t-neu">${esc(c.location)}</span>` : ""}
+            </div>
+            <h2 class="tx text-2xl sm:text-3xl font-extrabold tracking-tight mt-2 truncate">${esc(p.name)}</h2>
+            <div class="acc font-semibold text-[15px] mt-0.5">${esc(p.headline)}</div>
           </div>
-          <h2 class="tx text-2xl sm:text-3xl font-extrabold tracking-tight mt-2">${esc(p.name)}</h2>
-          <div class="acc font-semibold text-[15px] mt-0.5">${esc(p.headline)}${c.location ? ` · ${esc(c.location)}` : ""}</div>
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
-          <div class="card px-3 py-2"><div class="mono font-bold text-[18px] tx">${esc(p.experience_years ?? "0+")}</div><div class="faint text-[11px]">Years Exp</div></div>
-          <div class="card px-3 py-2"><div class="mono font-bold text-[18px] tx">${totalSkills}</div><div class="faint text-[11px]">Skills</div></div>
-          <div class="card px-3 py-2"><div class="mono font-bold text-[18px] tx">${(p.projects || []).length}</div><div class="faint text-[11px]">Projects</div></div>
-          <div class="card px-3 py-2"><div class="mono font-bold text-[18px] tx">${(p.target_roles || []).length}</div><div class="faint text-[11px]">Target Roles</div></div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0">
+          <div class="port-stat"><div class="mono font-extrabold text-[18px] tx">${esc(p.experience_years != null ? `${p.experience_years}+` : "0+")}</div><div class="faint text-[11px] mt-0.5">Years Exp</div></div>
+          <div class="port-stat"><div class="mono font-extrabold text-[18px] tx">${totalSkills}</div><div class="faint text-[11px] mt-0.5">Skills</div></div>
+          <div class="port-stat"><div class="mono font-extrabold text-[18px] tx">${projList.length}</div><div class="faint text-[11px] mt-0.5">Projects</div></div>
+          <div class="port-stat"><div class="mono font-extrabold text-[18px] tx">${targetRoles.length}</div><div class="faint text-[11px] mt-0.5">Target Roles</div></div>
         </div>
       </div>
-      ${p.summary ? `<p class="tx2 text-[14px] leading-relaxed max-w-3xl">${esc(p.summary)}</p>` : ""}
-      <div class="flex flex-wrap gap-2">
-        ${c.email ? `<a href="mailto:${esc(c.email)}" class="btn btn-soft btn-sm">${icon("mail")}${esc(c.email)}</a>` : ""}
-        ${c.phone ? `<span class="chip plain w2">${icon("phone", "i-xs")}${esc(c.phone)}</span>` : ""}
-        ${c.linkedin ? `<a href="${esc(c.linkedin.startsWith("http") ? c.linkedin : "https://" + c.linkedin)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">${icon("external")}LinkedIn</a>` : ""}
-        ${c.github ? `<a href="${esc(c.github.startsWith("http") ? c.github : "https://" + c.github)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">${icon("external")}GitHub / Web</a>` : ""}
-        ${c.portfolio ? `<a href="${esc(c.portfolio.startsWith("http") ? c.portfolio : "https://" + c.portfolio)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">${icon("external")}Website</a>` : ""}
-      </div>
+      ${p.summary ? `<div class="pt-3 bt"><div class="lbl mb-1">About</div><p class="tx2 text-[13.5px] leading-relaxed max-w-4xl">${esc(p.summary)}</p></div>` : ""}
+      ${contactsHtml ? `<div class="flex flex-wrap items-center gap-2 pt-1">${contactsHtml}</div>` : ""}
     </div>
-    <div class="grid lg:grid-cols-2 gap-5">
-      <div class="card port-card p-5 space-y-3">
-        <div class="section-title"><span class="ico t-vio"><i data-icon="sparkles"></i></span>Skills &amp; Tech Matrix</div>
-        ${skillsHtml || '<div class="faint text-[13px]">Click Edit Portfolio or upload a resume PDF under Setup &amp; Resume.</div>'}
+
+    <div class="port-layout">
+      <!-- Left structured column: Roles, Skills Matrix, Education & Certifications -->
+      <div class="port-col">
+        <div class="card port-card p-5 space-y-3">
+          <div class="section-title"><span class="ico t-acc"><i data-icon="briefcase"></i></span>Target Roles</div>
+          ${targetRoles.length
+            ? `<div class="flex flex-wrap gap-1.5">${targetRoles.map(r => tag(r, "t-acc")).join("")}</div>`
+            : '<div class="faint text-[12.5px]">No target roles set yet. Upload a resume or click Edit Portfolio.</div>'}
+        </div>
+
+        <div class="card port-card p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="section-title"><span class="ico t-vio"><i data-icon="sparkles"></i></span>Technical Skills</div>
+            <span class="tag t-neu mono">${totalSkills} total</span>
+          </div>
+          ${skillsHtml || '<div class="faint text-[12.5px]">Click Edit Portfolio or upload a resume PDF under Setup &amp; Resume.</div>'}
+        </div>
+
+        <div class="card port-card p-5 space-y-4">
+          <div class="section-title"><span class="ico t-warn"><i data-icon="award"></i></span>Education &amp; Credentials</div>
+          ${eduList.length ? `<div class="space-y-2"><div class="lbl">Education</div>${eduList.map(x => `<div class="p-2.5 rounded-xl" style="border:1px solid var(--border);background:var(--surface-2)">${formatPortfolioEntry(x)}</div>`).join("")}</div>` : ""}
+          ${certList.length ? `<div class="space-y-2 ${eduList.length ? "pt-3 bt" : ""}"><div class="lbl">Certifications &amp; Awards</div>${certList.map(x => `<div class="p-2.5 rounded-xl" style="border:1px solid var(--border);background:var(--surface-2)">${formatPortfolioEntry(x)}</div>`).join("")}</div>` : ""}
+          ${!eduList.length && !certList.length ? '<div class="faint text-[12.5px]">No education or certifications added yet. Click <b>Edit Portfolio</b> to add your degree or certificates.</div>' : ""}
+        </div>
       </div>
-      <div class="card port-card p-5 space-y-3">
-        <div class="section-title"><span class="ico t-ok"><i data-icon="briefcase"></i></span>Experience &amp; Highlights</div>
-        <div class="space-y-2.5">${(p.experience || []).map(x => `<div class="p-3 rounded-xl" style="border:1px solid var(--border);background:var(--surface-2)"><div class="tx2 text-[13px] leading-relaxed">${esc(x)}</div></div>`).join("") || '<div class="faint text-[13px]">No experience bullets yet. Click Edit Portfolio to add highlights.</div>'}</div>
-      </div>
-      <div class="card port-card p-5 space-y-3">
-        <div class="section-title"><span class="ico t-sky"><i data-icon="target"></i></span>Featured Projects</div>
-        <div class="space-y-2.5">${(p.projects || []).map(x => `<div class="p-3 rounded-xl" style="border:1px solid var(--border);background:var(--surface-2)"><div class="tx2 text-[13px] leading-relaxed">${esc(x)}</div></div>`).join("") || '<div class="faint text-[13px]">No projects listed yet. Click Edit Portfolio to add your featured projects.</div>'}</div>
-      </div>
-      <div class="card port-card p-5 space-y-3">
-        <div class="section-title"><span class="ico t-warn"><i data-icon="award"></i></span>Education &amp; Certifications</div>
-        <div class="space-y-2.5">${[...(p.education || []), ...(p.certifications || [])].map(x => `<div class="p-2.5 rounded-xl text-[13px] tx2" style="border:1px solid var(--border);background:var(--surface-2)">${esc(x)}</div>`).join("") || '<div class="faint text-[13px]">No education or certifications yet. Click Edit Portfolio to add them.</div>'}</div>
+
+      <!-- Right main column: Experience Timeline + Featured Projects Grid -->
+      <div class="port-col">
+        <div class="card port-card p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="section-title"><span class="ico t-ok"><i data-icon="briefcase"></i></span>Experience &amp; Career Highlights</div>
+            ${expList.length ? `<span class="tag t-ok mono">${expList.length} ${expList.length === 1 ? "role" : "roles"}</span>` : ""}
+          </div>
+          ${expList.length
+            ? `<div class="port-timeline">${expList.map(x => `<div class="port-tl-item">${formatPortfolioEntry(x)}</div>`).join("")}</div>`
+            : '<div class="rounded-xl p-4 text-[13px] mut" style="border:1px dashed var(--border-2)">No experience entries found in resume yet. Click <b>Edit Portfolio</b> above to add structured role highlights (Tip: use <code>Role | Company (Year): Impact summary</code>).</div>'}
+        </div>
+
+        <div class="card port-card p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="section-title"><span class="ico t-sky"><i data-icon="target"></i></span>Featured Projects</div>
+            ${projList.length ? `<span class="tag t-sky mono">${projList.length} ${projList.length === 1 ? "project" : "projects"}</span>` : ""}
+          </div>
+          ${projList.length
+            ? `<div class="port-proj-grid">${projList.map((x, idx) => `<div class="port-proj"><div class="flex items-center justify-between"><span class="port-num">${String(idx + 1).padStart(2, "0")}</span></div>${formatPortfolioEntry(x)}</div>`).join("")}</div>`
+            : '<div class="rounded-xl p-4 text-[13px] mut" style="border:1px dashed var(--border-2)">No featured projects listed yet. Click <b>Edit Portfolio</b> above to showcase projects (Tip: write <code>Project Name: What you built &amp; tech used</code> on each line).</div>'}
+        </div>
       </div>
     </div>`;
   hydrateIcons($("#portfolioView"));
@@ -3913,12 +4152,24 @@ document.addEventListener("pointerout", (e) => {
 
 // ------------------------------------------------------------------ start
 async function applySearchDefaults() {
-  const s = (state.config || await api("/api/config")).search;
+  const cfg = state.config || await api("/api/config");
+  const s = cfg.search;
+  const r = cfg.active_resume;
   $("#sTotal").value = s.total_jobs; $("#sDays").value = String([1, 3, 7].includes(s.freshness_days) ? s.freshness_days : 1);
   $("#sExp").value = s.max_experience_years; $("#sLoc").value = s.location;
-  $("#sQueries").placeholder = s.queries.length ? `Saved titles: ${s.queries.join(", ")}` : "e.g. Java Developer, SAP SD Consultant";
+  $("#sQueries").placeholder = s.queries.length ? `Saved titles: ${s.queries.join(", ")}` : "Leave empty to use your saved titles";
+  if ($("#resumeSummaryText")) {
+    const titlesHtml = s.queries.length ? s.queries.map(t => tag(t, "t-acc")).join(" ") : '<span class="faint">No target titles yet</span>';
+    $("#resumeSummaryText").innerHTML = r
+      ? `<span class="inline-flex flex-wrap items-center gap-1.5">Active resume: <b class="tx">${esc(r.filename)}</b> (${r.skills.length} skills · ≤ ${esc(s.max_experience_years)} yrs · ${esc(s.location)}) &nbsp;·&nbsp; Titles: ${titlesHtml}</span>`
+      : `<span class="inline-flex flex-wrap items-center gap-1.5">No active resume PDF uploaded yet &nbsp;·&nbsp; Titles: ${titlesHtml}</span>`;
+  }
   $$(".src").forEach(c => c.checked = s.sources.includes(c.value));
-  updateRunAvailability();
+  if ($("#selectAllSourcesBtn")) {
+    const allOn = $$(".src").every(c => c.checked);
+    $("#selectAllSourcesBtn").textContent = allOn ? "Clear All" : "Select All";
+  }
+  setSearchMode(s.search_mode || "resume");
 }
 // ------------------------------------------------------------------ auth & workspace startup
 let authMode = "login";
