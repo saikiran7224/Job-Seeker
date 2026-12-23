@@ -10,15 +10,15 @@ If you don't even have Python installed yet, this single command checks/installs
 
 **Windows (PowerShell or CMD):**
 ```powershell
-git clone https://github.com/saikiran7224/Job-Tracker.git
-cd Job-Tracker
+git clone https://github.com/saikiran7224/Job-Seeker.git
+cd Job-Seeker
 .\start.bat
 ```
 
 **Mac / Linux:**
 ```bash
-git clone https://github.com/saikiran7224/Job-Tracker.git
-cd Job-Tracker
+git clone https://github.com/saikiran7224/Job-Seeker.git
+cd Job-Seeker
 bash start.sh
 ```
 
@@ -42,8 +42,8 @@ You do **not** need Node.js, a database server or any API key.
 ## 2. Get the code and create a virtual environment
 
 ```bash
-git clone https://github.com/saikiran7224/Job-Tracker.git
-cd Job-Tracker
+git clone https://github.com/saikiran7224/Job-Seeker.git
+cd Job-Seeker
 python -m venv venv
 ```
 

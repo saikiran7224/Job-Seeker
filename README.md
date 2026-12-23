@@ -30,13 +30,13 @@ Gemini for resume parsing or poster OCR).
 **Windows** (auto-installs Python 3.12 if missing, creates `venv`, installs dependencies + Chromium, and opens the UI):
 
 ```powershell
-git clone https://github.com/saikiran7224/Job-Tracker.git && cd Job-Tracker && .\start.bat
+git clone https://github.com/saikiran7224/Job-Seeker.git && cd Job-Seeker && .\start.bat
 ```
 
 **Mac / Linux**:
 
 ```bash
-git clone https://github.com/saikiran7224/Job-Tracker.git && cd Job-Tracker && bash start.sh
+git clone https://github.com/saikiran7224/Job-Seeker.git && cd Job-Seeker && bash start.sh
 ```
 
 Next time you want to start it, just double-click `start.bat` (or run `.\start.bat` / `bash start.sh`).
